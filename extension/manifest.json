@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Ephemeral Zero-Trust Browser Isolation (EZBI)",
+  "version": "0.1.0",
+  "description": "Automatic disposable sandbox browser isolation for untrusted links",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "webRequest",
+    "tabs",
+    "webNavigation",
+    "storage",
+    "host_permissions"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "icons": {
+    "16": "images/icon-16.png",
+    "48": "images/icon-48.png",
+    "128": "images/icon-128.png"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "EZBI - Safe Browsing"
+  },
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/content/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/content/injected.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "EZBI - Safe Browsing Isolation"
+  }
+}
