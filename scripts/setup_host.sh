@@ -39,6 +39,13 @@ fi
 runsc install            # adds the "runsc" runtime to /etc/docker/daemon.json
 systemctl restart docker
 
+# AppArmor hosts (Ubuntu 23.10+ restricts unprivileged user namespaces): load the sandbox
+# profile that allows exactly that, so Chromium's own sandbox works on runc.
+if [[ "$(cat /sys/module/apparmor/parameters/enabled 2>/dev/null)" == "Y" ]] && command -v apparmor_parser >/dev/null; then
+  apparmor_parser -r -W "$(dirname "$0")/../sandbox/apparmor/ezbi-sandbox"
+  echo "AppArmor profile ezbi-sandbox loaded"
+fi
+
 # Let the invoking user run docker without sudo
 if [[ -n "${SUDO_USER:-}" ]]; then
   usermod -aG docker "$SUDO_USER"

@@ -489,6 +489,17 @@ def main() -> int:
     ap.add_argument("--profiles", nargs="+", default=["legacy", "hardened", "gvisor"])
     ap.add_argument("--out", default=None)
     ap.add_argument("--md", default=None)
+    ap.add_argument(
+        "--fail-on-possible",
+        action="store_true",
+        help="exit 1 if any attack succeeds against a v2 profile (CI regression gate)",
+    )
+    ap.add_argument(
+        "--accept",
+        nargs="*",
+        default=["hardened:H9"],
+        help="known, documented results that do not fail the gate (runc shares the host kernel)",
+    )
     a = ap.parse_args()
     if os.geteuid() != 0:
         sys.exit("run as root on the Docker host (probe H8 checks the host's /dev/shm)")
@@ -520,6 +531,19 @@ def main() -> int:
         Path(a.out).write_text(json.dumps({"ts": time.time(), "results": all_res, "api": api}, indent=1))
     if a.md:
         Path(a.md).write_text(md + "\n")
+    if a.fail_on_possible:
+        bad = [
+            f"{p}:{pid}"
+            for p, res in all_res.items()
+            if p != "legacy"
+            for pid, r in res.items()
+            if not pid.startswith("_") and r["blocked"] is False and f"{p}:{pid}" not in a.accept
+        ]
+        bad += [f"api:{r['id']}" for r in api if not r["blocked"]]
+        if bad:
+            print("REGRESSION: attacks succeeded against v2:", ", ".join(bad))
+            return 1
+        print("gate: every attack blocked on the v2 profiles (accepted: " + ", ".join(a.accept) + ")")
     return 0
 
 

@@ -48,7 +48,9 @@ def profile(name: str) -> Profile:
     raise ValueError(name)
 
 
-def host_config_kwargs(p: Profile, *, seccomp_path: Path, memory: str, cpus: float, pids: int) -> dict:
+def host_config_kwargs(
+    p: Profile, *, seccomp_path: Path, memory: str, cpus: float, pids: int, apparmor: str | None = None
+) -> dict:
     """Keyword arguments for docker's APIClient.create_host_config()."""
     if p.name == "legacy":
         return {
@@ -75,4 +77,7 @@ def host_config_kwargs(p: Profile, *, seccomp_path: Path, memory: str, cpus: flo
     }
     if p.runtime:
         kw["runtime"] = p.runtime
+    elif apparmor:
+        # runc on an AppArmor host: Docker's default profile plus `userns` (sandbox/apparmor/)
+        kw["security_opt"].append(f"apparmor={apparmor}")
     return kw

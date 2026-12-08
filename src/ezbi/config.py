@@ -29,6 +29,7 @@ class Settings:
     seccomp_path: Path = field(
         default_factory=lambda: Path(_env("EZBI_SECCOMP", "/etc/ezbi/seccomp/chromium.json"))
     )
+    apparmor_profile: str = field(default_factory=lambda: _env("EZBI_APPARMOR_PROFILE", "ezbi-sandbox"))
     gateway_container: str = field(default_factory=lambda: _env("EZBI_GATEWAY_CONTAINER", "ezbi-gateway"))
     egress_container: str = field(default_factory=lambda: _env("EZBI_EGRESS_CONTAINER", "ezbi-egress"))
     front_network: str = field(default_factory=lambda: _env("EZBI_FRONT_NETWORK", "ezbi-front"))

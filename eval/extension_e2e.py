@@ -127,7 +127,9 @@ def main() -> int:
 
         v = open_from_popup("http://paypal-login.example.com/verify")
         if v:
-            chip = wait_for(lambda: v.inner_text("#risk") if "Checking" not in v.inner_text("#risk") else None, 40)
+            chip = wait_for(
+                lambda: v.inner_text("#risk") if "Checking" not in v.inner_text("#risk") else None, 40
+            )
             check("look-alike link is flagged", chip in ("Suspicious", "Dangerous"), str(chip))
             v.close()
         dl_url = "https://github.com/novnc/noVNC/archive/refs/tags/v1.6.0.tar.gz"
@@ -149,14 +151,20 @@ def main() -> int:
             ok = bool(files) and files[0]["type"].startswith("gzip")
             check("download is quarantined and fingerprinted", ok, str(files)[:160])
             on_host = subprocess.run(
-                ["bash", "-c", "find / -xdev -name 'noVNC-1.6.0*.tar.gz' 2>/dev/null | grep -v ezbi-dl-check | head -1"],
+                [
+                    "bash",
+                    "-c",
+                    "find / -xdev -name 'noVNC-1.6.0*.tar.gz' 2>/dev/null | grep -v ezbi-dl-check | head -1",
+                ],
                 capture_output=True,
                 text=True,
             ).stdout.strip()
             check("the downloaded file is not on the host filesystem", not on_host, on_host or "not found")
             v.click("#activityBtn")
             v.wait_for_timeout(1500)
-            check("viewer lists the download with a hash lookup link", "VirusTotal" in v.inner_text("#activity"))
+            check(
+                "viewer lists the download with a hash lookup link", "VirusTotal" in v.inner_text("#activity")
+            )
             if a.shots:
                 v.screenshot(path=str(Path(a.shots) / "viewer-download.png"))
             v.close()

@@ -51,6 +51,15 @@ async def main() -> int:
         print(f"rfb: {rfb.width}x{rfb.height} name={rfb.name!r}")
         await asyncio.sleep(a.wait)
         rgb = await rfb.screenshot()
+        deadline = time.monotonic() + 30
+        while not has_content(rgb, rfb.width) and time.monotonic() < deadline:
+            await asyncio.sleep(1)
+            rgb = await rfb.screenshot()
+        if not has_content(rgb, rfb.width):
+            print("FAIL: the page never appeared in the sandbox")
+            failed = True
+        else:
+            failed = False
         nonwhite = sum(1 for i in range(0, len(rgb), 3) if rgb[i : i + 3] != b"\xff\xff\xff")
         black = sum(1 for i in range(0, len(rgb), 3) if rgb[i : i + 3] == b"\x00\x00\x00")
         total = rfb.width * rfb.height
@@ -79,7 +88,17 @@ async def main() -> int:
             "/api/health"
         )
         print("rebinding host ->", evil.status_code)
-    return 0
+        if bad.status_code != 401 or evil.status_code != 403:
+            failed = True
+    return 1 if failed else 0
+
+
+def has_content(rgb: bytes, width: int, toolbar_px: int = 100) -> bool:
+    """The page area shows real content: varied colours, and not the dark pre-warm window."""
+    area = rgb[toolbar_px * width * 3 :]
+    samples = [area[i : i + 3] for i in range(0, len(area) - 3, 3 * 37)]
+    colours = set(samples)
+    return len(colours) > 12 and max(colours, key=samples.count) != b"\x11\x18\x27"
 
 
 if __name__ == "__main__":

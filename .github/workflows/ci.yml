@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: lint + unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+
+  security-gate:
+    name: build, smoke test, escape suite (hardened + gVisor)
+    runs-on: ubuntu-24.04
+    needs: unit
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gVisor (Docker is preinstalled)
+        run: sudo bash scripts/setup_host.sh
+      - name: Python deps for the harness
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e ".[dev]"
+      - name: Build images and start the stack
+        run: sudo bash scripts/ezbi.sh up
+      - name: End-to-end smoke test (gVisor)
+        run: sudo .venv/bin/python eval/smoke.py https://example.com --wait 5
+      - name: End-to-end smoke test (runc + AppArmor profile, Chromium sandbox on)
+        run: |
+          sudo EZBI_PROFILE=hardened docker compose up -d --force-recreate gateway
+          sleep 10
+          sudo .venv/bin/python eval/smoke.py https://example.com --wait 5
+          sudo docker compose up -d --force-recreate gateway
+      - name: Escape and abuse suite (fails on any regression)
+        run: >
+          sudo .venv/bin/python eval/escape.py --profiles legacy hardened gvisor
+          --out eval/out/escape.json --md eval/out/ESCAPE.md --fail-on-possible
+      - name: Gateway logs
+        if: failure()
+        run: sudo docker compose logs --tail=200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: escape-results
+          path: eval/out/

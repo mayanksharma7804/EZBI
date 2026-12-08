@@ -9,7 +9,7 @@ RUN apt-get update \
       chromium \
       tigervnc-standalone-server \
       tini \
-      fontconfig fonts-liberation fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
+      fontconfig fonts-liberation fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji fonts-wqy-microhei \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man \
  && useradd --uid 1000 --create-home --shell /usr/sbin/nologin browser
 

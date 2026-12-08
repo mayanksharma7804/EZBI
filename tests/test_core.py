@@ -210,5 +210,15 @@ def test_hardened_kwargs(tmp_path):
     assert legacy["cap_add"] == ["SYS_ADMIN"]
 
 
+def test_apparmor_profile_only_for_runc(tmp_path):
+    sc = tmp_path / "s.json"
+    sc.write_text('{"defaultAction":"SCMP_ACT_ERRNO","syscalls":[]}')
+    common = dict(seccomp_path=sc, memory="1g", cpus=1, pids=1, apparmor="ezbi-sandbox")
+    runc = host_config_kwargs(profile("hardened"), **common)
+    assert "apparmor=ezbi-sandbox" in runc["security_opt"]
+    gv = host_config_kwargs(profile("gvisor"), **common)
+    assert not any(o.startswith("apparmor=") for o in gv["security_opt"])
+
+
 def test_time_sanity():
     assert time.time() > 1.7e9

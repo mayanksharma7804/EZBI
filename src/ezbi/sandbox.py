@@ -107,9 +107,13 @@ class SandboxManager:
         self.s = settings
         self.client = client or docker.from_env()
         self.api = self.client.api
-        runtimes = self.client.info().get("Runtimes", {})
+        info = self.client.info()
+        runtimes = info.get("Runtimes", {})
         self.profile_name = resolve_profile(settings.profile, "runsc" in runtimes)
         self.profile: Profile = profile(self.profile_name)
+        # On AppArmor hosts, runc sandboxes use sandbox/apparmor/ezbi-sandbox (loaded by setup_host.sh)
+        apparmor_on = any("apparmor" in o for o in info.get("SecurityOptions", []))
+        self.apparmor = settings.apparmor_profile if apparmor_on and settings.apparmor_profile else None
         self._subnets = settings.session_pool.subnets(new_prefix=29)
         self._used: set[str] = set()
 
@@ -179,6 +183,7 @@ class SandboxManager:
                     memory=self.s.memory,
                     cpus=self.s.cpus,
                     pids=self.s.pids,
+                    apparmor=self.apparmor,
                 )
             )
             nc = self.api.create_networking_config(
