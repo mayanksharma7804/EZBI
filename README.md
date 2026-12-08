@@ -97,6 +97,14 @@ sudo bash scripts/setup_host.sh   # Docker Engine + gVisor (+ AppArmor profile o
 bash scripts/ezbi.sh up           # builds the images, starts gateway + egress, prints the API key
 ```
 
+On Windows, after the one-time setup inside WSL, start and stop it from PowerShell (this keeps
+WSL from going idle while EZBI runs):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-ezbi.ps1
+powershell -ExecutionPolicy Bypass -File scripts\windows\stop-ezbi.ps1
+```
+
 Then load `extension/` in Chrome (`chrome://extensions` → Developer mode → Load unpacked) and
 paste the API key into the options page.
 
