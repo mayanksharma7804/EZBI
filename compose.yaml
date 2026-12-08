@@ -20,6 +20,7 @@ services:
 
   gateway:
     image: ezbi-gateway:latest
+    build: .  # same image as egress; stops compose from trying to pull it from Docker Hub
     container_name: ezbi-gateway
     command: ["ezbi", "gateway"]
     depends_on: [egress]

@@ -26,7 +26,7 @@ from docker.errors import APIError, NotFound
 from requests.exceptions import RequestException
 
 from ezbi.config import Settings
-from ezbi.hardening import Profile, host_config_kwargs, profile, resolve_profile
+from ezbi.hardening import Profile, effective_cpus, host_config_kwargs, profile, resolve_profile
 
 log = logging.getLogger("ezbi.sandbox")
 
@@ -113,6 +113,7 @@ class SandboxManager:
         self.profile_name = resolve_profile(settings.profile, "runsc" in runtimes)
         self.profile: Profile = profile(self.profile_name)
         # On AppArmor hosts, runc sandboxes use sandbox/apparmor/ezbi-sandbox (loaded by setup_host.sh)
+        self.cpus = effective_cpus(settings.cpus, info.get("NCPU"))
         apparmor_on = any("apparmor" in o for o in info.get("SecurityOptions", []))
         self.apparmor = settings.apparmor_profile if apparmor_on and settings.apparmor_profile else None
         self._subnets = settings.session_pool.subnets(new_prefix=29)
@@ -182,7 +183,7 @@ class SandboxManager:
                     p,
                     seccomp_path=self.s.seccomp_path,
                     memory=self.s.memory,
-                    cpus=self.s.cpus,
+                    cpus=self.cpus,
                     pids=self.s.pids,
                     apparmor=self.apparmor,
                 )
@@ -203,10 +204,14 @@ class SandboxManager:
             self._wait_vnc(sbx_ip, timeout_s=30)
             if prewarm:
                 self._wait_browser(c["Id"], timeout_s=60)
-        except Exception:
+        except Exception as e:
             self._teardown(sid, net_name, f"ezbi-sbx-{sid}")
             self._used.discard(str(subnet))
-            raise
+            if isinstance(e, SandboxError):
+                raise
+            # Docker refusals (limits, missing runtime, ...) become a clear 503, not a 500
+            msg = getattr(e, "explanation", None) or str(e)
+            raise SandboxError(f"could not create the sandbox: {msg}") from e
         ready_ms = int((time.monotonic() - t0) * 1000)
         return Session(
             id=sid,

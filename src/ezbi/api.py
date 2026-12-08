@@ -123,7 +123,13 @@ def create_app(
             st.manager = await asyncio.to_thread(SandboxManager, settings)
         await asyncio.to_thread(st.manager.check_image)
         reaped = await asyncio.to_thread(st.manager.reap_orphans)
-        st.audit.emit("gateway_start", version=__version__, profile=st.manager.profile_name, reaped=reaped)
+        st.audit.emit(
+            "gateway_start",
+            version=__version__,
+            profile=st.manager.profile_name,
+            reaped=reaped,
+            sandbox_cpus=st.manager.cpus,
+        )
         if start_background:
             st.tasks = [asyncio.create_task(_pool_loop(st)), asyncio.create_task(_reaper_loop(st))]
             if settings.risk_lookups:

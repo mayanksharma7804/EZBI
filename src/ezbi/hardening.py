@@ -28,6 +28,14 @@ class Profile:
     chromium_flags: str
 
 
+def effective_cpus(requested: float, host_cpus: int | None) -> float:
+    """Docker refuses a CPU limit above the host's CPU count (a 2-CPU CI runner rejected the
+    default of 4), so the cap is min(requested, host CPUs)."""
+    if host_cpus and host_cpus > 0:
+        return min(requested, float(host_cpus))
+    return requested
+
+
 def resolve_profile(requested: str, runsc_available: bool) -> str:
     if requested == "auto":
         return "gvisor" if runsc_available else "hardened"

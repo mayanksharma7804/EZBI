@@ -210,6 +210,14 @@ def test_hardened_kwargs(tmp_path):
     assert legacy["cap_add"] == ["SYS_ADMIN"]
 
 
+def test_cpu_cap_never_exceeds_host():
+    from ezbi.hardening import effective_cpus
+
+    assert effective_cpus(4, 2) == 2  # 2-CPU CI runner: Docker rejects nano_cpus above 2
+    assert effective_cpus(4, 12) == 4
+    assert effective_cpus(1.5, None) == 1.5
+
+
 def test_apparmor_profile_only_for_runc(tmp_path):
     sc = tmp_path / "s.json"
     sc.write_text('{"defaultAction":"SCMP_ACT_ERRNO","syscalls":[]}')

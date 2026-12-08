@@ -119,6 +119,11 @@ async def decide(host: str, port: int, policy: Policy, resolve: Resolver = syste
     return Decision(True, "ok", ip=addrs[0], resolved=addrs)
 
 
+def connect_order(addrs: list[str]) -> list[str]:
+    """IPv4 first: hosts and containers often have no IPv6 route even when DNS returns AAAA."""
+    return sorted(addrs, key=lambda a: ":" in a)
+
+
 def _looks_numeric(host: str) -> bool:
     labels = host.split(".")
     return all(lbl and (lbl.isdigit() or lbl.lower().startswith("0x")) for lbl in labels)
@@ -215,14 +220,12 @@ class EgressProxy:
                 event["decision"] = "deny"
                 await self._reply(writer, 403, "Forbidden by EZBI egress policy")
                 return
-            try:
-                up_r, up_w = await asyncio.wait_for(
-                    asyncio.open_connection(d.ip, port), timeout=self.policy.connect_timeout_s
-                )
-            except (OSError, TimeoutError):
+            conn = await self._connect_any(connect_order(d.resolved), port)
+            if conn is None:
                 event.update(decision="error", reason="connect_failed")
                 await self._reply(writer, 502, "Bad Gateway")
                 return
+            up_r, up_w, event["ip"] = conn
             event["decision"] = "allow"
             if method == "CONNECT":
                 writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -243,6 +246,17 @@ class EgressProxy:
             self.log(event)
             with contextlib.suppress(Exception):
                 writer.close()
+
+    async def _connect_any(self, addrs: list[str], port: int):
+        """Try each vetted address in turn (all of them passed the policy check)."""
+        per_try = max(2.0, self.policy.connect_timeout_s / max(1, len(addrs)))
+        for ip in addrs:
+            try:
+                r, w = await asyncio.wait_for(asyncio.open_connection(ip, port), timeout=per_try)
+                return r, w, ip
+            except (OSError, TimeoutError):
+                continue
+        return None
 
     async def _pipe(self, r: asyncio.StreamReader, w: asyncio.StreamWriter) -> int:
         n = 0

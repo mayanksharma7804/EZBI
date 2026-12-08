@@ -78,6 +78,32 @@ def test_parse_and_rewrite_absolute_form():
     assert "Proxy-Connection" not in text and "Connection: close" in text
 
 
+def test_connect_order_prefers_ipv4():
+    from ezbi.egress import connect_order
+
+    assert connect_order(["2606:4700::1", "93.184.215.14", "2001:db8::2"]) == [
+        "93.184.215.14",
+        "2606:4700::1",
+        "2001:db8::2",
+    ]
+
+
+async def test_falls_back_to_next_vetted_address():
+    # first address refuses, second accepts: the proxy must not give up after one
+    events = []
+    target = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
+    tport = target.sockets[0].getsockname()[1]
+    p = Policy(ports=frozenset({tport}), allow_nets=(ipaddress.ip_network("127.0.0.0/8"),))
+    proxy = EgressProxy(
+        p, resolve=fake_resolver({"multi.example": ["127.0.0.2", "127.0.0.1"]}), log=events.append
+    )
+    # 127.0.0.2 has nothing listening on tport -> connection refused -> fall back to 127.0.0.1
+    conn = await proxy._connect_any(["127.0.0.2", "127.0.0.1"], tport)
+    assert conn is not None and conn[2] == "127.0.0.1"
+    conn[1].close()
+    target.close()
+
+
 def test_split_hostport_ipv6():
     assert split_hostport("[2001:db8::1]:443", 80) == ("2001:db8::1", 443)
     assert split_hostport("example.com", 443) == ("example.com", 443)
