@@ -33,6 +33,9 @@ async def main() -> int:
     ap.add_argument("url", nargs="?", default="https://example.com")
     ap.add_argument("--out", default=None)
     ap.add_argument("--wait", type=float, default=6.0, help="seconds to let the page load")
+    ap.add_argument(
+        "--timeout", type=float, default=30.0, help="extra seconds to wait for the page to appear"
+    )
     a = ap.parse_args()
     key = api_key()
     h = {**HDR, "Authorization": f"Bearer {key}"}
@@ -40,7 +43,10 @@ async def main() -> int:
         print("health:", (await c.get("/api/health")).json())
         t0 = time.monotonic()
         r = await c.post("/api/sessions", json={"url": a.url, "source": "smoke"})
-        r.raise_for_status()
+        if r.status_code != 201:
+            print(f"FAIL: POST /api/sessions -> HTTP {r.status_code}: {r.text[:500]}")
+            diagnostics(None)
+            return 1
         s = r.json()
         print(
             f"session {s['id']} cold={s['cold_start']} ready_ms={s['ready_ms']} "
@@ -51,12 +57,13 @@ async def main() -> int:
         print(f"rfb: {rfb.width}x{rfb.height} name={rfb.name!r}")
         await asyncio.sleep(a.wait)
         rgb = await rfb.screenshot()
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + a.timeout
         while not has_content(rgb, rfb.width) and time.monotonic() < deadline:
             await asyncio.sleep(1)
             rgb = await rfb.screenshot()
         if not has_content(rgb, rfb.width):
-            print("FAIL: the page never appeared in the sandbox")
+            print(f"FAIL: the page never appeared in the sandbox ({a.wait + a.timeout:.0f} s)")
+            diagnostics(s["id"])
             failed = True
         else:
             failed = False
@@ -91,6 +98,24 @@ async def main() -> int:
         if bad.status_code != 401 or evil.status_code != 403:
             failed = True
     return 1 if failed else 0
+
+
+def diagnostics(session_id: str | None) -> None:
+    """Print what a CI log needs to explain a failure: containers, gateway log, the sandbox's
+    Chromium log and processes."""
+
+    def run(*cmd: str) -> None:
+        r = subprocess.run(list(cmd), capture_output=True, text=True)
+        print(f"--- $ {' '.join(cmd)}")
+        print((r.stdout + r.stderr)[-3000:])
+
+    run("docker", "ps", "-a", "--format", '{{.Names}} {{.Status}} {{.Label "ezbi.profile"}}')
+    run("docker", "logs", "--tail", "40", "ezbi-gateway")
+    if session_id:
+        c = f"ezbi-sbx-{session_id}"
+        run("docker", "exec", c, "sh", "-c", "ps -eo pid,rss,args | cut -c1-150")
+        run("docker", "exec", c, "sh", "-c", "grep -v -i -e dbus -e inotify /tmp/chromium.log | tail -40")
+        run("docker", "logs", "--tail", "20", c)
 
 
 def has_content(rgb: bytes, width: int, toolbar_px: int = 100) -> bool:

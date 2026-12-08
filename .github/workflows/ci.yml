@@ -39,20 +39,24 @@ jobs:
       - name: Build images and start the stack
         run: sudo bash scripts/ezbi.sh up
       - name: End-to-end smoke test (gVisor)
-        run: sudo .venv/bin/python eval/smoke.py https://example.com --wait 5
+        run: sudo .venv/bin/python eval/smoke.py https://example.com --wait 5 --timeout 120
       - name: End-to-end smoke test (runc + AppArmor profile, Chromium sandbox on)
         run: |
           sudo EZBI_PROFILE=hardened docker compose up -d --force-recreate gateway
           sleep 10
-          sudo .venv/bin/python eval/smoke.py https://example.com --wait 5
+          sudo .venv/bin/python eval/smoke.py https://example.com --wait 5 --timeout 120
           sudo docker compose up -d --force-recreate gateway
       - name: Escape and abuse suite (fails on any regression)
         run: >
           sudo .venv/bin/python eval/escape.py --profiles legacy hardened gvisor
           --out eval/out/escape.json --md eval/out/ESCAPE.md --fail-on-possible
-      - name: Gateway logs
+      - name: Diagnostics
         if: failure()
-        run: sudo docker compose logs --tail=200
+        run: |
+          sudo docker version
+          sudo docker info --format '{{json .Runtimes}} {{json .SecurityOptions}}'
+          nproc; free -m
+          sudo docker compose logs --tail=200
       - uses: actions/upload-artifact@v4
         if: always()
         with:

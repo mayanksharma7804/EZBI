@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 import docker
 from docker.errors import APIError, NotFound
+from requests.exceptions import RequestException
 
 from ezbi.config import Settings
 from ezbi.hardening import Profile, host_config_kwargs, profile, resolve_profile
@@ -362,5 +363,5 @@ class SandboxManager:
     def _quiet(fn, *args, **kwargs) -> None:
         try:
             fn(*args, **kwargs)
-        except (NotFound, APIError) as e:
+        except (NotFound, APIError, RequestException) as e:  # incl. the daemon going away at shutdown
             log.debug("ignored docker error: %s", e)
