@@ -166,7 +166,7 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
             cold = sess is None
             if sess is None:
                 try:
-                    sess = await asyncio.to_thread(st.manager.create, w, h)
+                    sess = await asyncio.to_thread(st.manager.create, w, h, False)
                 except SandboxError as e:
                     st.audit.emit("sandbox_failed", error=str(e))
                     raise HTTPException(503, str(e)) from e

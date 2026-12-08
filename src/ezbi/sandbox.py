@@ -109,7 +109,9 @@ class SandboxManager:
 
     # ---------- create / open / destroy ----------
 
-    def create(self, width: int, height: int) -> Session:
+    def create(self, width: int, height: int, prewarm: bool = True) -> Session:
+        """prewarm=True (warm pool): start Chromium now and return once it is up, so opening a
+        link later is a ~1 s hand-off. prewarm=False (cold path): Chromium starts with the URL."""
         sid = secrets.token_hex(8)
         subnet = self._alloc_subnet()
         hosts = list(subnet.hosts())  # .1 .. .6
@@ -138,6 +140,7 @@ class SandboxManager:
                 "EZBI_VIEWER_IP": gw_ip,
                 "EZBI_PROXY": f"http://{eg_ip}:3128" if p.use_proxy else "direct://",
                 "EZBI_CHROMIUM_FLAGS": p.chromium_flags,
+                "EZBI_PREWARM": "1" if prewarm else "0",
             }
             hc = self.api.create_host_config(
                 **host_config_kwargs(p, seccomp_path=self.s.seccomp_path, memory=self.s.memory,
@@ -153,6 +156,8 @@ class SandboxManager:
             )
             self.api.start(c["Id"])
             self._wait_vnc(sbx_ip, timeout_s=30)
+            if prewarm:
+                self._wait_browser(c["Id"], timeout_s=60)
         except Exception:
             self._teardown(sid, net_name, f"ezbi-sbx-{sid}")
             self._used.discard(str(subnet))
@@ -239,6 +244,19 @@ class SandboxManager:
                 pass
             time.sleep(0.05)
         raise SandboxError(f"sandbox VNC at {ip} not ready after {timeout_s}s")
+
+    def _wait_browser(self, container_id: str, timeout_s: float) -> None:
+        """A renderer process exists once Chromium has finished starting up."""
+        deadline = time.monotonic() + timeout_s
+        # '[-]' so the pattern does not match this probe's own command line
+        probe = ["sh", "-c", "ps -eo args | grep -q -- '[-]-type=renderer'"]
+        while time.monotonic() < deadline:
+            ex = self.api.exec_create(container_id, probe, user="browser")
+            self.api.exec_start(ex["Id"])
+            if self.api.exec_inspect(ex["Id"]).get("ExitCode") == 0:
+                return
+            time.sleep(0.3)
+        raise SandboxError(f"pre-warmed Chromium not up after {timeout_s}s")
 
     def _teardown(self, sid: str, net_name: str, container: str) -> None:
         self._quiet(self.api.remove_container, container, force=True)

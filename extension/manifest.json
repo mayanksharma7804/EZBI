@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "EZBI - open untrusted links in a disposable sandbox",
+  "short_name": "EZBI",
+  "version": "0.2.0",
+  "description": "Opens links you don't trust in a throwaway, hardened Chromium on your own EZBI gateway and shows only its pixels.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkYmQFp6HZqv3HnZge+Jx7CaMoF0mK5eJUuJu2zpqMKUUU8XSbgQsw4YIAfwWTNLeaZ8H4F9xHn1Yylo/MJJcVdfq8ONcI8Sco8qJw7lDmpuFovVrtGYj602sKKnyezX+UuLrWAnUvLFRdMLrNxxO3z7pOPd7Lr5AtMpVKgp2PV1I1B5Y6Mzt2ENLMDA2RA4ogj2COYGDoGTVFazL0NgpjSdk1OeTq9eGcbbIJZu7LUhUbfAHtR5SCH8UePB9iUSPXAsFI0RVXhtQ8NMB5rdc1wqlMtU68sQTGIAy8nY9Kuy2xJko1/OvbgxpJYLfdSxmCitCaXSFxHmFPWobX/Bl9QIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["contextMenus", "storage", "tabs"],
+  "host_permissions": ["http://localhost:8000/*", "http://127.0.0.1:8000/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "action": { "default_popup": "src/popup.html", "default_title": "EZBI", "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" } },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "options_page": "src/options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.google.com/*",
+        "https://outlook.live.com/*",
+        "https://outlook.office.com/*",
+        "https://outlook.office365.com/*",
+        "https://mail.yahoo.com/*",
+        "https://web.whatsapp.com/*",
+        "https://web.telegram.org/*",
+        "https://www.linkedin.com/messaging/*",
+        "https://discord.com/*",
+        "https://app.slack.com/*"
+      ],
+      "js": ["src/intercept.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 ws://localhost:8000 ws://127.0.0.1:8000; img-src 'self' data:"
+  }
+}

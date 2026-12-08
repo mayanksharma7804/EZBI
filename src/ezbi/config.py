@@ -47,7 +47,7 @@ class Settings:
     default_width: int = field(default_factory=lambda: _int("EZBI_WIDTH", 1280))
     default_height: int = field(default_factory=lambda: _int("EZBI_HEIGHT", 800))
     memory: str = field(default_factory=lambda: _env("EZBI_SANDBOX_MEMORY", "1g"))
-    cpus: float = field(default_factory=lambda: float(_env("EZBI_SANDBOX_CPUS", "1.5")))
+    cpus: float = field(default_factory=lambda: float(_env("EZBI_SANDBOX_CPUS", "4")))
     pids: int = field(default_factory=lambda: _int("EZBI_SANDBOX_PIDS", 512))
 
     port: int = field(default_factory=lambda: _int("EZBI_PORT", 8000))

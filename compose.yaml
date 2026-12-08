@@ -37,6 +37,11 @@ services:
       EZBI_SANDBOX_IMAGE: "ezbi-sandbox:latest"
       EZBI_MAX_SESSIONS: "${EZBI_MAX_SESSIONS:-4}"
       EZBI_POOL_SIZE: "${EZBI_POOL_SIZE:-1}"
+      EZBI_SANDBOX_CPUS: "${EZBI_SANDBOX_CPUS:-4}"
+      EZBI_SANDBOX_MEMORY: "${EZBI_SANDBOX_MEMORY:-1g}"
+      # The extension has a fixed ID (manifest "key"). "ezbi-eval" is not a valid extension ID, so
+      # no installed extension can claim it; only the evaluation scripts use it.
+      EZBI_ALLOWED_ORIGINS: "${EZBI_ALLOWED_ORIGINS:-chrome-extension://kfnjikpjddmecppiimmaihfjebkloeco,chrome-extension://ezbi-eval}"
     ports:
       - "127.0.0.1:8000:8000"
     networks: [front]

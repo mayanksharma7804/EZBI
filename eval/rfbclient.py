@@ -82,10 +82,11 @@ class RFBClient:
                 raise RuntimeError(f"unexpected encoding {enc}")
             data = await self._read(w * h * 4)
             for row in range(h):
-                for col in range(w):
-                    i = (row * w + col) * 4
-                    o = ((y + row) * self.width + x + col) * 3
-                    rgb[o:o + 3] = bytes((data[i + 2], data[i + 1], data[i]))
+                src = data[row * w * 4:(row + 1) * w * 4]
+                o = ((y + row) * self.width + x) * 3
+                line = bytearray(w * 3)
+                line[0::3], line[1::3], line[2::3] = src[2::4], src[1::4], src[0::4]
+                rgb[o:o + w * 3] = line
         return bytes(rgb)
 
     async def key(self, keysym: int) -> None:

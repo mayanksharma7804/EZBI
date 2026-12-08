@@ -15,7 +15,7 @@ RUN apt-get update \
 
 # Managed policy: no password manager, no sync, downloads land in the session's tmpfs, file:// blocked.
 COPY policies/ezbi.json /etc/chromium/policies/managed/ezbi.json
-COPY --chmod=0755 start.sh open-url.sh /opt/ezbi/
+COPY --chmod=0755 start.sh open-url.sh chromium.sh /opt/ezbi/
 
 USER browser
 WORKDIR /home/browser
