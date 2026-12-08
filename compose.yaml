@@ -1,0 +1,50 @@
+name: ezbi
+
+services:
+  egress:
+    image: ezbi-gateway:latest
+    build: .
+    container_name: ezbi-egress
+    command: ["ezbi", "egress"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      EZBI_EGRESS_PORTS: "80,443"
+      EZBI_EGRESS_ALLOW: "${EZBI_EGRESS_ALLOW:-}"
+    networks: [front]
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 256
+
+  gateway:
+    image: ezbi-gateway:latest
+    container_name: ezbi-gateway
+    command: ["ezbi", "gateway"]
+    depends_on: [egress]
+    # Needs the Docker socket to create sandboxes. The socket is root-equivalent, which is why
+    # nothing a sandbox can reach is allowed to talk to this container (docs/DESIGN.md).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ezbi-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      EZBI_PROFILE: "${EZBI_PROFILE:-auto}"
+      EZBI_SANDBOX_IMAGE: "ezbi-sandbox:latest"
+      EZBI_MAX_SESSIONS: "${EZBI_MAX_SESSIONS:-4}"
+      EZBI_POOL_SIZE: "${EZBI_POOL_SIZE:-1}"
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [front]
+    restart: unless-stopped
+
+networks:
+  front:
+    name: ezbi-front
+
+volumes:
+  ezbi-data:

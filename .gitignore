@@ -1,58 +1,13 @@
-# Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual environments
+.venv/
 venv/
-env/
-ENV/
-.venv
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*.sublime-*
-.DS_Store
-
-# Environment files
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
 .env
-.env.local
-
-# Logs
 *.log
-logs/
-
-# Database
-*.db
-*.sqlite
-*.sqlite3
-
-# Docker
-.dockerignore
-
-# Project specific
-container_*/
-temp/
-cache/
-node_modules/
-package-lock.json
+/data/
+eval/out/

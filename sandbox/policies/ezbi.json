@@ -1,0 +1,18 @@
+{
+  "URLBlocklist": ["file://*", "chrome://settings/syncSetup", "chrome://flags"],
+  "DownloadDirectory": "/home/browser/Downloads",
+  "PromptForDownloadLocation": false,
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "MetricsReportingEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "BackgroundModeEnabled": false,
+  "BrowserGuestModeEnabled": false,
+  "PromotionalTabsEnabled": false,
+  "HardwareAccelerationModeEnabled": false,
+  "WebRtcIPHandling": "disable_non_proxied_udp",
+  "SafeBrowsingProtectionLevel": 1
+}

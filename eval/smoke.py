@@ -1,0 +1,82 @@
+"""End-to-end smoke test against a running gateway (scripts/ezbi.sh up).
+
+Opens a URL in a sandbox through the real API, streams it over the real WebSocket relay,
+saves a screenshot, checks the egress report and closes the session.
+
+    python eval/smoke.py https://example.com --out docs/img/smoke.png
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+sys.path.insert(0, str(Path(__file__).parent))
+from rfbclient import RFBClient, png  # noqa: E402
+
+BASE = "http://127.0.0.1:8000"
+HDR = {"Host": "localhost:8000"}
+
+
+def api_key() -> str:
+    return subprocess.check_output(["docker", "exec", "ezbi-gateway", "ezbi", "key"], text=True).strip()
+
+
+async def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url", nargs="?", default="https://example.com")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--wait", type=float, default=6.0, help="seconds to let the page load")
+    a = ap.parse_args()
+    key = api_key()
+    h = {**HDR, "Authorization": f"Bearer {key}"}
+    async with httpx.AsyncClient(base_url=BASE, headers=h, timeout=60) as c:
+        print("health:", (await c.get("/api/health")).json())
+        t0 = time.monotonic()
+        r = await c.post("/api/sessions", json={"url": a.url, "source": "smoke"})
+        r.raise_for_status()
+        s = r.json()
+        print(f"session {s['id']} cold={s['cold_start']} ready_ms={s['ready_ms']} "
+              f"api_ms={int((time.monotonic() - t0) * 1000)} profile={s['profile']}")
+        ws_url = f"ws://127.0.0.1:8000{s['stream_path']}?token={s['token']}"
+        rfb = await RFBClient.connect(ws_url)
+        print(f"rfb: {rfb.width}x{rfb.height} name={rfb.name!r}")
+        await asyncio.sleep(a.wait)
+        rgb = await rfb.screenshot()
+        nonwhite = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] != b"\xff\xff\xff")
+        black = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x00\x00\x00")
+        total = rfb.width * rfb.height
+        print(f"frame: {nonwhite / total:.1%} non-white, {black / total:.1%} black")
+        if a.out:
+            Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.out).write_bytes(png(rgb, rfb.width, rfb.height))
+            print("saved", a.out)
+        # replaying the same stream token must fail
+        try:
+            again = await RFBClient.connect(ws_url)
+            await again.close()
+            print("FAIL: stream token accepted twice")
+            return 1
+        except Exception:
+            print("token replay refused: ok")
+        await rfb.close()
+        rep = (await c.get(f"/api/sessions/{s['id']}/report")).json()
+        print("hosts contacted:", rep["hosts_contacted"][:8])
+        print("blocked:", rep["blocked"][:8])
+        d = await c.delete(f"/api/sessions/{s['id']}")
+        print("closed:", d.status_code)
+        bad = await httpx.AsyncClient(base_url=BASE, headers=HDR).post("/api/sessions", json={"url": a.url})
+        print("no api key ->", bad.status_code)
+        evil = await httpx.AsyncClient(base_url=BASE, headers={"Host": "evil.example:8000"}).get("/api/health")
+        print("rebinding host ->", evil.status_code)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))
