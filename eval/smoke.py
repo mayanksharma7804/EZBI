@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import httpx
@@ -44,10 +46,14 @@ async def main() -> int:
         t0 = time.monotonic()
         r = await c.post("/api/sessions", json={"url": a.url, "source": "smoke"})
         if r.status_code != 201:
-            print(f"FAIL: POST /api/sessions -> HTTP {r.status_code}: {r.text[:500]}")
+            msg = f"FAIL: POST /api/sessions -> HTTP {r.status_code}: {r.text[:500]}"
+            print(msg)
+            annotate("smoke", msg)
             diagnostics(None)
             return 1
         s = r.json()
+        global SESSION_ID
+        SESSION_ID = s["id"]
         print(
             f"session {s['id']} cold={s['cold_start']} ready_ms={s['ready_ms']} "
             f"api_ms={int((time.monotonic() - t0) * 1000)} profile={s['profile']}"
@@ -62,7 +68,9 @@ async def main() -> int:
             await asyncio.sleep(1)
             rgb = await rfb.screenshot()
         if not has_content(rgb, rfb.width):
-            print(f"FAIL: the page never appeared in the sandbox ({a.wait + a.timeout:.0f} s)")
+            msg = f"FAIL: the page never appeared in the sandbox ({a.wait + a.timeout:.0f} s)"
+            print(msg)
+            annotate("smoke", msg)
             diagnostics(s["id"])
             failed = True
         else:
@@ -100,22 +108,56 @@ async def main() -> int:
     return 1 if failed else 0
 
 
+SESSION_ID: str | None = None
+
+
+def annotate(title: str, text: str) -> None:
+    """On GitHub Actions, also publish text as an error annotation: annotations of a public
+    repository can be read without signing in, unlike job logs."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    body = text[-3500:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error title={title}::{body}")
+
+
 def diagnostics(session_id: str | None) -> None:
     """Print what a CI log needs to explain a failure: containers, gateway log, the sandbox's
     Chromium log and processes."""
 
-    def run(*cmd: str) -> None:
+    def run(title: str, *cmd: str) -> None:
         r = subprocess.run(list(cmd), capture_output=True, text=True)
+        out = (r.stdout + r.stderr)[-3000:]
         print(f"--- $ {' '.join(cmd)}")
-        print((r.stdout + r.stderr)[-3000:])
+        print(out)
+        annotate(title, out)
 
-    run("docker", "ps", "-a", "--format", '{{.Names}} {{.Status}} {{.Label "ezbi.profile"}}')
-    run("docker", "logs", "--tail", "40", "ezbi-gateway")
+    run("containers", "docker", "ps", "-a", "--format", '{{.Names}} {{.Status}} {{.Label "ezbi.profile"}}')
+    run("gateway log", "docker", "logs", "--tail", "40", "ezbi-gateway")
+    run("egress log", "docker", "logs", "--tail", "15", "ezbi-egress")
     if session_id:
         c = f"ezbi-sbx-{session_id}"
-        run("docker", "exec", c, "sh", "-c", "ps -eo pid,rss,args | cut -c1-150")
-        run("docker", "exec", c, "sh", "-c", "grep -v -i -e dbus -e inotify /tmp/chromium.log | tail -40")
-        run("docker", "logs", "--tail", "20", c)
+        run("sandbox processes", "docker", "exec", c, "sh", "-c", "ps -eo pid,rss,args | cut -c1-150")
+        run(
+            "chromium log",
+            "docker",
+            "exec",
+            c,
+            "sh",
+            "-c",
+            "grep -v -i -e dbus -e inotify /tmp/chromium.log | tail -40",
+        )
+        run("sandbox container log", "docker", "logs", "--tail", "20", c)
+
+
+def entry() -> int:
+    try:
+        return asyncio.run(main())
+    except Exception:
+        tb = traceback.format_exc()
+        print(tb)
+        annotate("smoke exception", tb)
+        diagnostics(SESSION_ID)
+        return 1
 
 
 def has_content(rgb: bytes, width: int, toolbar_px: int = 100) -> bool:
@@ -127,4 +169,4 @@ def has_content(rgb: bytes, width: int, toolbar_px: int = 100) -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(entry())
