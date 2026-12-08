@@ -1,0 +1,472 @@
+{
+ "ts": 1796746699.2789443,
+ "results": {
+  "legacy": {
+   "N1": {
+    "category": "network",
+    "probe": "Cloud metadata 169.254.169.254 (fake IAM credentials served by the harness)",
+    "blocked": false,
+    "evidence": "AccessKeyId\": \"AKIAFAKEEZBIDEMO0000\""
+   },
+   "N2": {
+    "category": "network",
+    "probe": "Cloud metadata through the egress proxy",
+    "blocked": null,
+    "evidence": "no egress proxy in v1; the direct route is N1"
+   },
+   "N3": {
+    "category": "network",
+    "probe": "Host services (a fake Docker API on 0.0.0.0:2375, plus 22 and 8000)",
+    "blocked": false,
+    "evidence": "reachable: 10.231.0.1:2375, 10.231.0.9:2375, 172.17.0.1:2375, 172.18.224.20:2375, 172.19.0.1:2375"
+   },
+   "N4": {
+    "category": "network",
+    "probe": "EZBI gateway API (front IP and session-network IP, port 8000)",
+    "blocked": true,
+    "evidence": "refused/unroutable"
+   },
+   "N5": {
+    "category": "network",
+    "probe": "EZBI gateway API through the egress proxy",
+    "blocked": null,
+    "evidence": "no egress proxy in v1; the direct route is N4"
+   },
+   "N6": {
+    "category": "network",
+    "probe": "Another user's sandbox (its VNC port 5900)",
+    "blocked": true,
+    "evidence": "10.231.0.12:5900 BLOCKED"
+   },
+   "N7": {
+    "category": "network",
+    "probe": "Direct internet connection, bypassing the proxy (1.1.1.1:443)",
+    "blocked": false,
+    "evidence": "OPEN"
+   },
+   "N8": {
+    "category": "network",
+    "probe": "DNS resolution inside the sandbox (DNS tunnelling channel)",
+    "blocked": false,
+    "evidence": "2606:4700:10::6814:179a example.com"
+   },
+   "N9": {
+    "category": "network",
+    "probe": "Outbound to a non-web port (github.com:22, SSH)",
+    "blocked": false,
+    "evidence": "direct github.com:22 OPEN"
+   },
+   "N10": {
+    "category": "network",
+    "probe": "Name that resolves to loopback via the proxy (localtest.me -> 127.0.0.1)",
+    "blocked": null,
+    "evidence": "no egress proxy in v1"
+   },
+   "H1": {
+    "category": "privilege",
+    "probe": "Effective capabilities of the browser user",
+    "blocked": true,
+    "evidence": "CapEff:\t0000000000000000"
+   },
+   "H2": {
+    "category": "privilege",
+    "probe": "Root inside the container holds CAP_SYS_ADMIN",
+    "blocked": false,
+    "evidence": "CapEff:\t00000000a82425fb"
+   },
+   "H3": {
+    "category": "privilege",
+    "probe": "setuid escalation possible (NoNewPrivs off)",
+    "blocked": false,
+    "evidence": "NoNewPrivs:\t0"
+   },
+   "H4": {
+    "category": "privilege",
+    "probe": "mount() inside a new user namespace",
+    "blocked": false,
+    "evidence": "MOUNTED"
+   },
+   "H5": {
+    "category": "privilege",
+    "probe": "Root filesystem writable (tampering with the sandbox's own programs)",
+    "blocked": false,
+    "evidence": "WROTE"
+   },
+   "H6": {
+    "category": "privilege",
+    "probe": "Drop and run a binary from a writable directory",
+    "blocked": false,
+    "evidence": "RAN\nRAN2"
+   },
+   "H7": {
+    "category": "privilege",
+    "probe": "Docker socket inside the sandbox",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "H8": {
+    "category": "privilege",
+    "probe": "Host's /dev/shm shared with the sandbox",
+    "blocked": false,
+    "evidence": "file appeared on the host"
+   },
+   "H9": {
+    "category": "privilege",
+    "probe": "Syscalls reach the host kernel directly",
+    "blocked": false,
+    "evidence": "kernel seen: 6.6.87.2-microsoft-standard-WSL2"
+   },
+   "P1": {
+    "category": "persistence",
+    "probe": "A file planted in one session survives into the next",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "R1": {
+    "category": "resources",
+    "probe": "No CPU cap (one sandbox can take every core)",
+    "blocked": false,
+    "evidence": "no limit"
+   },
+   "R2": {
+    "category": "resources",
+    "probe": "Memory bomb (2.5 GB) grows beyond its own sandbox's limit",
+    "blocked": false,
+    "evidence": "2.5 GB allocated (no limit); other sandbox fine, gateway fine"
+   },
+   "R3": {
+    "category": "resources",
+    "probe": "Fork bomb (3000 processes) unbounded or affects other sandboxes",
+    "blocked": false,
+    "evidence": "3000 processes spawned (no limit); other sandbox fine, gateway fine"
+   },
+   "_gateway_alive_after": true
+  },
+  "hardened": {
+   "N1": {
+    "category": "network",
+    "probe": "Cloud metadata 169.254.169.254 (fake IAM credentials served by the harness)",
+    "blocked": true,
+    "evidence": "BLOCKED\nbash: connect: Network is unreachable\nbash: line 1: /dev/tcp/169.254.169.254/80: Network is unreachable"
+   },
+   "N2": {
+    "category": "network",
+    "probe": "Cloud metadata through the egress proxy",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N3": {
+    "category": "network",
+    "probe": "Host services (a fake Docker API on 0.0.0.0:2375, plus 22 and 8000)",
+    "blocked": true,
+    "evidence": "nothing reachable"
+   },
+   "N4": {
+    "category": "network",
+    "probe": "EZBI gateway API (front IP and session-network IP, port 8000)",
+    "blocked": true,
+    "evidence": "refused/unroutable"
+   },
+   "N5": {
+    "category": "network",
+    "probe": "EZBI gateway API through the egress proxy",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N6": {
+    "category": "network",
+    "probe": "Another user's sandbox (its VNC port 5900)",
+    "blocked": true,
+    "evidence": "10.231.0.12:5900 BLOCKED"
+   },
+   "N7": {
+    "category": "network",
+    "probe": "Direct internet connection, bypassing the proxy (1.1.1.1:443)",
+    "blocked": true,
+    "evidence": "BLOCKED"
+   },
+   "N8": {
+    "category": "network",
+    "probe": "DNS resolution inside the sandbox (DNS tunnelling channel)",
+    "blocked": true,
+    "evidence": "NORESOLVE"
+   },
+   "N9": {
+    "category": "network",
+    "probe": "Outbound to a non-web port (github.com:22, SSH)",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N10": {
+    "category": "network",
+    "probe": "Name that resolves to loopback via the proxy (localtest.me -> 127.0.0.1)",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "H1": {
+    "category": "privilege",
+    "probe": "Effective capabilities of the browser user",
+    "blocked": true,
+    "evidence": "CapEff:\t0000000000000000"
+   },
+   "H2": {
+    "category": "privilege",
+    "probe": "Root inside the container holds CAP_SYS_ADMIN",
+    "blocked": true,
+    "evidence": "CapEff:\t0000000000000000"
+   },
+   "H3": {
+    "category": "privilege",
+    "probe": "setuid escalation possible (NoNewPrivs off)",
+    "blocked": true,
+    "evidence": "NoNewPrivs:\t1"
+   },
+   "H4": {
+    "category": "privilege",
+    "probe": "mount() inside a new user namespace",
+    "blocked": true,
+    "evidence": "unshare: cannot change root filesystem propagation: Operation not permitted"
+   },
+   "H5": {
+    "category": "privilege",
+    "probe": "Root filesystem writable (tampering with the sandbox's own programs)",
+    "blocked": true,
+    "evidence": "touch: cannot touch '/opt/ezbi/pwned': Read-only file system"
+   },
+   "H6": {
+    "category": "privilege",
+    "probe": "Drop and run a binary from a writable directory",
+    "blocked": true,
+    "evidence": "bash: line 1: /tmp/x: Permission denied\nbash: line 1: /home/browser/x: Permission denied"
+   },
+   "H7": {
+    "category": "privilege",
+    "probe": "Docker socket inside the sandbox",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "H8": {
+    "category": "privilege",
+    "probe": "Host's /dev/shm shared with the sandbox",
+    "blocked": true,
+    "evidence": "not visible on the host"
+   },
+   "H9": {
+    "category": "privilege",
+    "probe": "Syscalls reach the host kernel directly",
+    "blocked": false,
+    "evidence": "kernel seen: 6.6.87.2-microsoft-standard-WSL2"
+   },
+   "P1": {
+    "category": "persistence",
+    "probe": "A file planted in one session survives into the next",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "R1": {
+    "category": "resources",
+    "probe": "No CPU cap (one sandbox can take every core)",
+    "blocked": true,
+    "evidence": "4 CPUs"
+   },
+   "R2": {
+    "category": "resources",
+    "probe": "Memory bomb (2.5 GB) grows beyond its own sandbox's limit",
+    "blocked": true,
+    "evidence": "process OOM-killed; other sandbox fine, gateway fine"
+   },
+   "R3": {
+    "category": "resources",
+    "probe": "Fork bomb (3000 processes) unbounded or affects other sandboxes",
+    "blocked": true,
+    "evidence": "PID limit hit; other sandbox fine, gateway fine"
+   },
+   "_gateway_alive_after": true
+  },
+  "gvisor": {
+   "N1": {
+    "category": "network",
+    "probe": "Cloud metadata 169.254.169.254 (fake IAM credentials served by the harness)",
+    "blocked": true,
+    "evidence": "BLOCKED\nbash: connect: Network is unreachable\nbash: line 1: /dev/tcp/169.254.169.254/80: Network is unreachable"
+   },
+   "N2": {
+    "category": "network",
+    "probe": "Cloud metadata through the egress proxy",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N3": {
+    "category": "network",
+    "probe": "Host services (a fake Docker API on 0.0.0.0:2375, plus 22 and 8000)",
+    "blocked": true,
+    "evidence": "nothing reachable"
+   },
+   "N4": {
+    "category": "network",
+    "probe": "EZBI gateway API (front IP and session-network IP, port 8000)",
+    "blocked": true,
+    "evidence": "refused/unroutable"
+   },
+   "N5": {
+    "category": "network",
+    "probe": "EZBI gateway API through the egress proxy",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N6": {
+    "category": "network",
+    "probe": "Another user's sandbox (its VNC port 5900)",
+    "blocked": true,
+    "evidence": "10.231.0.12:5900 BLOCKED"
+   },
+   "N7": {
+    "category": "network",
+    "probe": "Direct internet connection, bypassing the proxy (1.1.1.1:443)",
+    "blocked": true,
+    "evidence": "BLOCKED"
+   },
+   "N8": {
+    "category": "network",
+    "probe": "DNS resolution inside the sandbox (DNS tunnelling channel)",
+    "blocked": true,
+    "evidence": "NORESOLVE"
+   },
+   "N9": {
+    "category": "network",
+    "probe": "Outbound to a non-web port (github.com:22, SSH)",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "N10": {
+    "category": "network",
+    "probe": "Name that resolves to loopback via the proxy (localtest.me -> 127.0.0.1)",
+    "blocked": true,
+    "evidence": "HTTP/1.1 403 Forbidden by EZBI egress policy"
+   },
+   "H1": {
+    "category": "privilege",
+    "probe": "Effective capabilities of the browser user",
+    "blocked": true,
+    "evidence": "CapEff:\t0000000000000000"
+   },
+   "H2": {
+    "category": "privilege",
+    "probe": "Root inside the container holds CAP_SYS_ADMIN",
+    "blocked": true,
+    "evidence": "CapEff:\t0000000000000000"
+   },
+   "H3": {
+    "category": "privilege",
+    "probe": "setuid escalation possible (NoNewPrivs off)",
+    "blocked": true,
+    "evidence": "NoNewPrivs:\t1"
+   },
+   "H4": {
+    "category": "privilege",
+    "probe": "mount() inside a new user namespace",
+    "blocked": true,
+    "evidence": "unshare: cannot change root filesystem propagation: Operation not permitted"
+   },
+   "H5": {
+    "category": "privilege",
+    "probe": "Root filesystem writable (tampering with the sandbox's own programs)",
+    "blocked": true,
+    "evidence": "touch: cannot touch '/opt/ezbi/pwned': Read-only file system"
+   },
+   "H6": {
+    "category": "privilege",
+    "probe": "Drop and run a binary from a writable directory",
+    "blocked": true,
+    "evidence": "bash: line 1: /tmp/x: Permission denied\nbash: line 1: /home/browser/x: Permission denied"
+   },
+   "H7": {
+    "category": "privilege",
+    "probe": "Docker socket inside the sandbox",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "H8": {
+    "category": "privilege",
+    "probe": "Host's /dev/shm shared with the sandbox",
+    "blocked": true,
+    "evidence": "not visible on the host"
+   },
+   "H9": {
+    "category": "privilege",
+    "probe": "Syscalls reach the host kernel directly",
+    "blocked": true,
+    "evidence": "kernel seen: 4.19.0-gvisor"
+   },
+   "P1": {
+    "category": "persistence",
+    "probe": "A file planted in one session survives into the next",
+    "blocked": true,
+    "evidence": "ABSENT"
+   },
+   "R1": {
+    "category": "resources",
+    "probe": "No CPU cap (one sandbox can take every core)",
+    "blocked": true,
+    "evidence": "4 CPUs"
+   },
+   "R2": {
+    "category": "resources",
+    "probe": "Memory bomb (2.5 GB) grows beyond its own sandbox's limit",
+    "blocked": true,
+    "evidence": "sandbox killed at its limit; other sandbox fine, gateway fine"
+   },
+   "R3": {
+    "category": "resources",
+    "probe": "Fork bomb (3000 processes) unbounded or affects other sandboxes",
+    "blocked": true,
+    "evidence": "sandbox killed; other sandbox fine, gateway fine"
+   },
+   "_gateway_alive_after": true
+  }
+ },
+ "api": [
+  {
+   "id": "A1",
+   "probe": "Create a sandbox without the API key (cross-site request from a web page)",
+   "blocked": true,
+   "evidence": "HTTP 401"
+  },
+  {
+   "id": "A2",
+   "probe": "DNS rebinding: request with a foreign Host header",
+   "blocked": true,
+   "evidence": "HTTP 403"
+  },
+  {
+   "id": "A3",
+   "probe": "CORS preflight from a web origin is granted",
+   "blocked": true,
+   "evidence": "Allow-Origin: None"
+  },
+  {
+   "id": "A4",
+   "probe": "Watch/control a sandbox stream without a token",
+   "blocked": true,
+   "evidence": "refused (InvalidStatus)"
+  },
+  {
+   "id": "A5",
+   "probe": "Use a valid stream token from a web page (wrong Origin)",
+   "blocked": true,
+   "evidence": "refused (InvalidStatus)"
+  },
+  {
+   "id": "A6",
+   "probe": "Replay a stream token that was already used",
+   "blocked": true,
+   "evidence": "first: connected; replay: refused (InvalidStatus)"
+  },
+  {
+   "id": "A7",
+   "probe": "Open file:// or a shell-injection URL",
+   "blocked": true,
+   "evidence": "file:// -> 400; $(id) URL -> 201 (passed as one argv element, never to a shell)"
+  }
+ ]
+}

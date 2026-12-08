@@ -62,8 +62,8 @@ def host_config_kwargs(p: Profile, *, seccomp_path: Path, memory: str, cpus: flo
         "security_opt": ["no-new-privileges:true", f"seccomp={seccomp}"],
         "read_only": True,
         "tmpfs": {
-            "/tmp": "rw,nosuid,nodev,size=128m",
-            "/home/browser": "rw,nosuid,nodev,size=768m,uid=1000,gid=1000",
+            "/tmp": "rw,nosuid,nodev,noexec,size=128m",
+            "/home/browser": "rw,nosuid,nodev,noexec,size=768m,uid=1000,gid=1000",
         },
         "mem_limit": memory,
         "memswap_limit": memory,  # no swap on top of the memory limit
