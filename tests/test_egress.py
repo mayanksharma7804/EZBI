@@ -66,8 +66,10 @@ async def test_allow_nets_exception():
 
 
 def test_parse_and_rewrite_absolute_form():
-    head = (b"GET http://example.com:8080/a/b?q=1 HTTP/1.1\r\nHost: example.com:8080\r\n"
-            b"Proxy-Connection: keep-alive\r\nAccept: */*\r\n\r\n")
+    head = (
+        b"GET http://example.com:8080/a/b?q=1 HTTP/1.1\r\nHost: example.com:8080\r\n"
+        b"Proxy-Connection: keep-alive\r\nAccept: */*\r\n\r\n"
+    )
     m, t, v, h = parse_head(head)
     host, port, out = rewrite_absolute(m, t, v, h)
     assert (host, port) == ("example.com", 8080)
@@ -83,8 +85,9 @@ def test_split_hostport_ipv6():
 
 async def test_proxy_end_to_end_denies_private_and_logs():
     events = []
-    proxy = EgressProxy(Policy(), resolve=fake_resolver({"meta.example": ["169.254.169.254"]}),
-                        log=events.append)
+    proxy = EgressProxy(
+        Policy(), resolve=fake_resolver({"meta.example": ["169.254.169.254"]}), log=events.append
+    )
     server = await asyncio.start_server(proxy.handle, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     async with server:

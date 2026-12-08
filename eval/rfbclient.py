@@ -22,8 +22,13 @@ class RFBClient:
 
     @classmethod
     async def connect(cls, url: str, origin: str = "chrome-extension://ezbi-eval") -> RFBClient:
-        ws = await websockets.connect(url, subprotocols=["binary"], origin=origin, max_size=None,
-                                      additional_headers={"Host": "localhost:8000"})
+        ws = await websockets.connect(
+            url,
+            subprotocols=["binary"],
+            origin=origin,
+            max_size=None,
+            additional_headers={"Host": "localhost:8000"},
+        )
         c = cls(ws)
         await c._handshake()
         return c
@@ -82,11 +87,11 @@ class RFBClient:
                 raise RuntimeError(f"unexpected encoding {enc}")
             data = await self._read(w * h * 4)
             for row in range(h):
-                src = data[row * w * 4:(row + 1) * w * 4]
+                src = data[row * w * 4 : (row + 1) * w * 4]
                 o = ((y + row) * self.width + x) * 3
                 line = bytearray(w * 3)
                 line[0::3], line[1::3], line[2::3] = src[2::4], src[1::4], src[0::4]
-                rgb[o:o + w * 3] = line
+                rgb[o : o + w * 3] = line
         return bytes(rgb)
 
     async def key(self, keysym: int) -> None:
@@ -98,10 +103,15 @@ class RFBClient:
 
 
 def png(rgb: bytes, width: int, height: int) -> bytes:
-    raw = b"".join(b"\x00" + rgb[y * width * 3:(y + 1) * width * 3] for y in range(height))
+    raw = b"".join(b"\x00" + rgb[y * width * 3 : (y + 1) * width * 3] for y in range(height))
 
     def chunk(tag: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )

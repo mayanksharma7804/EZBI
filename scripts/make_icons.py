@@ -1,6 +1,6 @@
 """Render the extension icons (a shield holding a closed box) without any image library.
 
-    python scripts/make_icons.py   ->  extension/icons/{16,32,48,128}.png
+python scripts/make_icons.py   ->  extension/icons/{16,32,48,128}.png
 """
 
 from __future__ import annotations
@@ -47,10 +47,7 @@ def render(size: int, ss: int = 4) -> bytes:
                     y = (py + (sy + 0.5) / ss) / size
                     if not inside_round_rect(x, y):
                         continue
-                    if inside_shield(x, y):
-                        c = BOX if inside_box(x, y) else SHIELD
-                    else:
-                        c = BG
+                    c = (BOX if inside_box(x, y) else SHIELD) if inside_shield(x, y) else BG
                     acc[0] += c[0]
                     acc[1] += c[1]
                     acc[2] += c[2]
@@ -68,8 +65,12 @@ def render(size: int, ss: int = 4) -> bytes:
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
     ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
-            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 def main() -> None:

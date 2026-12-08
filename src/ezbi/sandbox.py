@@ -57,6 +57,7 @@ class Session:
     last_viewer_left: float | None = None
     closed_at: float | None = None
     close_reason: str | None = None
+    risk: dict | None = None
 
     def public(self) -> dict:
         return {
@@ -74,6 +75,31 @@ class Session:
 
 class SandboxError(RuntimeError):
     pass
+
+
+MAGIC = [
+    ("4d5a", "Windows executable (PE)"),
+    ("7f454c46", "Linux executable (ELF)"),
+    ("cafebabe", "Java class / Mach-O universal"),
+    ("cffaedfe", "macOS executable (Mach-O)"),
+    ("25504446", "PDF document"),
+    ("d0cf11e0a1b11ae1", "legacy Office document (OLE), may contain macros"),
+    ("504b0304", "ZIP archive (also .docx/.xlsx/.apk/.jar)"),
+    ("526172211a07", "RAR archive"),
+    ("377abcaf271c", "7-Zip archive"),
+    ("1f8b", "gzip archive"),
+    ("4c0000000114020000", "Windows shortcut (.lnk)"),
+]
+
+
+def file_type(magic_hex: str, name: str) -> str:
+    for prefix, label in MAGIC:
+        if magic_hex.startswith(prefix):
+            return label
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext in {"js", "vbs", "ps1", "bat", "cmd", "hta", "wsf", "scr", "iso", "img"}:
+        return f"script/disk image (.{ext})"
+    return "unknown"
 
 
 class SandboxManager:
@@ -127,8 +153,12 @@ class SandboxManager:
                 pool_configs=[docker.types.IPAMPool(subnet=str(subnet), gateway=str(hosts[0]))]
             )
             self.api.create_network(
-                net_name, driver="bridge", internal=p.internal_network, ipam=ipam,
-                options=options, labels={LABEL: "1", LABEL_SESSION: sid},
+                net_name,
+                driver="bridge",
+                internal=p.internal_network,
+                ipam=ipam,
+                options=options,
+                labels={LABEL: "1", LABEL_SESSION: sid},
             )
             self.api.connect_container_to_network(self.s.gateway_container, net_name, ipv4_address=gw_ip)
             if p.use_proxy:
@@ -143,15 +173,24 @@ class SandboxManager:
                 "EZBI_PREWARM": "1" if prewarm else "0",
             }
             hc = self.api.create_host_config(
-                **host_config_kwargs(p, seccomp_path=self.s.seccomp_path, memory=self.s.memory,
-                                     cpus=self.s.cpus, pids=self.s.pids)
+                **host_config_kwargs(
+                    p,
+                    seccomp_path=self.s.seccomp_path,
+                    memory=self.s.memory,
+                    cpus=self.s.cpus,
+                    pids=self.s.pids,
+                )
             )
             nc = self.api.create_networking_config(
                 {net_name: self.api.create_endpoint_config(ipv4_address=sbx_ip)}
             )
             c = self.api.create_container(
-                self.s.sandbox_image, name=f"ezbi-sbx-{sid}", hostname="sandbox",
-                environment=env, host_config=hc, networking_config=nc,
+                self.s.sandbox_image,
+                name=f"ezbi-sbx-{sid}",
+                hostname="sandbox",
+                environment=env,
+                host_config=hc,
+                networking_config=nc,
                 labels={LABEL: "1", LABEL_SESSION: sid, LABEL_ROLE: "sandbox", "ezbi.profile": p.name},
             )
             self.api.start(c["Id"])
@@ -164,9 +203,18 @@ class SandboxManager:
             raise
         ready_ms = int((time.monotonic() - t0) * 1000)
         return Session(
-            id=sid, profile=p.name, network=net_name, subnet=str(subnet), gateway_ip=gw_ip,
-            egress_ip=eg_ip, sandbox_ip=sbx_ip, container_id=c["Id"], width=width, height=height,
-            created=time.time(), ready_ms=ready_ms,
+            id=sid,
+            profile=p.name,
+            network=net_name,
+            subnet=str(subnet),
+            gateway_ip=gw_ip,
+            egress_ip=eg_ip,
+            sandbox_ip=sbx_ip,
+            container_id=c["Id"],
+            width=width,
+            height=height,
+            created=time.time(),
+            ready_ms=ready_ms,
         )
 
     def open(self, sess: Session, url: str) -> None:
@@ -205,6 +253,38 @@ class SandboxManager:
                 continue
             if ev.get("src") == sess.sandbox_ip and sess.created - 1 <= ev.get("ts", 0) <= until:
                 out.append(ev)
+        return out
+
+    def downloads(self, sess: Session) -> list[dict]:
+        """Files the page downloaded. They stay in the sandbox's tmpfs and are destroyed with it;
+        only metadata leaves: name, size, SHA-256 and the type read from the first bytes."""
+        script = (
+            "cd /home/browser/Downloads 2>/dev/null || exit 0; "
+            'for f in *; do [ -f "$f" ] || continue; '
+            's=$(stat -c %s -- "$f"); h=$(sha256sum -- "$f" | cut -d" " -f1); '
+            'm=$(head -c 8 -- "$f" | od -An -tx1 | tr -d " \\n"); '
+            'printf "%s\\t%s\\t%s\\t%s\\n" "$h" "$s" "$m" "$f"; done'
+        )
+        try:
+            ex = self.api.exec_create(sess.container_id, ["sh", "-c", script], user="browser")
+            raw = self.api.exec_start(ex["Id"]).decode("utf-8", "replace")
+        except APIError:
+            return []
+        out = []
+        for line in raw.splitlines():
+            parts = line.split("\t", 3)
+            if len(parts) != 4:
+                continue
+            sha, size, magic, name = parts
+            out.append(
+                {
+                    "name": name[:200],
+                    "size": int(size) if size.isdigit() else None,
+                    "sha256": sha,
+                    "type": file_type(magic, name),
+                    "complete": not name.endswith(".crdownload"),
+                }
+            )
         return out
 
     def stats(self, sess: Session) -> dict:
@@ -267,7 +347,7 @@ class SandboxManager:
             info = self.api.inspect_network(net_name)
         except NotFound:
             return
-        for cid in (info.get("Containers") or {}):
+        for cid in info.get("Containers") or {}:
             self._quiet(self.api.disconnect_container_from_network, cid, net_name, force=True)
         for name in (self.s.gateway_container, self.s.egress_container):
             self._quiet(self.api.disconnect_container_from_network, name, net_name, force=True)

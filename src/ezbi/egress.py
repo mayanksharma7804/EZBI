@@ -34,8 +34,15 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 MAX_HEAD = 16 * 1024
 HOP_BY_HOP = {
-    "connection", "proxy-connection", "keep-alive", "proxy-authorization",
-    "proxy-authenticate", "te", "trailer", "transfer-encoding", "upgrade",
+    "connection",
+    "proxy-connection",
+    "keep-alive",
+    "proxy-authorization",
+    "proxy-authenticate",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
 }
 
 
@@ -260,7 +267,8 @@ class EgressProxy:
         body = text.encode()
         writer.write(
             f"HTTP/1.1 {code} {text}\r\nContent-Type: text/plain\r\nContent-Length: {len(body)}\r\n"
-            f"Connection: close\r\n\r\n".encode() + body
+            f"Connection: close\r\n\r\n".encode()
+            + body
         )
         with contextlib.suppress(Exception):
             await writer.drain()
@@ -269,7 +277,14 @@ class EgressProxy:
 async def serve(host: str = "0.0.0.0", port: int = 3128) -> None:  # noqa: S104 (listens on session networks by design)
     proxy = EgressProxy(Policy.from_env())
     server = await asyncio.start_server(proxy.handle, host, port, limit=MAX_HEAD)
-    proxy.log({"ts": round(time.time(), 3), "kind": "egress_start", "port": port,
-               "ports": sorted(proxy.policy.ports), "allow_nets": [str(n) for n in proxy.policy.allow_nets]})
+    proxy.log(
+        {
+            "ts": round(time.time(), 3),
+            "kind": "egress_start",
+            "port": port,
+            "ports": sorted(proxy.policy.ports),
+            "allow_nets": [str(n) for n in proxy.policy.allow_nets],
+        }
+    )
     async with server:
         await server.serve_forever()

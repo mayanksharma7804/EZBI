@@ -50,6 +50,9 @@ class Settings:
     cpus: float = field(default_factory=lambda: float(_env("EZBI_SANDBOX_CPUS", "4")))
     pids: int = field(default_factory=lambda: _int("EZBI_SANDBOX_PIDS", 512))
 
+    # Threat-feed downloads (URLhaus, OpenPhish) and RDAP domain-age lookups from the gateway.
+    risk_lookups: bool = field(default_factory=lambda: _env("EZBI_RISK_LOOKUPS", "1") == "1")
+
     port: int = field(default_factory=lambda: _int("EZBI_PORT", 8000))
     # Host header allowlist: blocks DNS-rebinding pages from talking to the local API.
     allowed_hosts: list[str] = field(

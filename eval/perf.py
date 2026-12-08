@@ -35,8 +35,13 @@ TOOLBAR_PX = 100
 
 def restart_stack(profile: str, pool: int) -> None:
     env = {**os.environ, "EZBI_PROFILE": profile, "EZBI_POOL_SIZE": str(pool)}
-    subprocess.run(["docker", "compose", "up", "-d", "--force-recreate", "gateway"], cwd=ROOT, env=env,
-                   check=True, capture_output=True)
+    subprocess.run(
+        ["docker", "compose", "up", "-d", "--force-recreate", "gateway"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
     for _ in range(120):
         try:
             h = httpx.get(f"{BASE}/api/health", headers=HDR, timeout=2).json()
@@ -52,7 +57,7 @@ def has_content(rgb: bytes, width: int, height: int) -> bool:
     start = TOOLBAR_PX * width * 3
     area = rgb[start:]
     step = 3 * 37  # sample every 37th pixel
-    samples = [area[i:i + 3] for i in range(0, len(area) - 3, step)]
+    samples = [area[i : i + 3] for i in range(0, len(area) - 3, step)]
     colours = set(samples)
     dominant = max(colours, key=samples.count)
     # the pre-warmed browser's placeholder app window is dark (#111827): not the page
@@ -73,20 +78,32 @@ async def one_run(c: httpx.AsyncClient, url: str) -> dict:
             content_ms = (time.monotonic() - t0) * 1000
             break
         await asyncio.sleep(0.2)
-    stats = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}",
-                            f"ezbi-sbx-{s['id']}"], capture_output=True, text=True).stdout.strip()
+    stats = subprocess.run(
+        ["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", f"ezbi-sbx-{s['id']}"],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     await rfb.close()
     await c.delete(f"/api/sessions/{s['id']}")
-    return {"cold": s["cold_start"], "ready_ms": s["ready_ms"], "api_ms": round(api_ms),
-            "content_ms": round(content_ms) if content_ms else None, "mem": stats.split(" / ")[0]}
+    return {
+        "cold": s["cold_start"],
+        "ready_ms": s["ready_ms"],
+        "api_ms": round(api_ms),
+        "content_ms": round(content_ms) if content_ms else None,
+        "mem": stats.split(" / ")[0],
+    }
 
 
 def summary(vals: list[float]) -> dict:
     vals = [v for v in vals if v is not None]
     if not vals:
         return {}
-    return {"median": round(statistics.median(vals)), "min": round(min(vals)), "max": round(max(vals)),
-            "n": len(vals)}
+    return {
+        "median": round(statistics.median(vals)),
+        "min": round(min(vals)),
+        "max": round(max(vals)),
+        "n": len(vals),
+    }
 
 
 async def main() -> None:
@@ -102,8 +119,9 @@ async def main() -> None:
         for mode, pool in (("warm", 1), ("cold", 0)):
             restart_stack(profile, pool)
             runs = []
-            async with httpx.AsyncClient(base_url=BASE, timeout=90,
-                                         headers={**HDR, "Authorization": f"Bearer {key}"}) as c:
+            async with httpx.AsyncClient(
+                base_url=BASE, timeout=90, headers={**HDR, "Authorization": f"Bearer {key}"}
+            ) as c:
                 for i in range(a.runs):
                     if pool:  # let the pool refill before each warm run
                         for _ in range(120):

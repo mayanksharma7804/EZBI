@@ -140,9 +140,20 @@ def test_rfb_unknown_type_passthrough():
 
 
 def mk_session(**kw):
-    base = dict(id="a", profile="gvisor", network="n", subnet="10.231.0.0/29", gateway_ip="10.231.0.2",
-                egress_ip="10.231.0.3", sandbox_ip="10.231.0.4", container_id="c", width=1280, height=800,
-                created=1000.0, ready_ms=900)
+    base = dict(
+        id="a",
+        profile="gvisor",
+        network="n",
+        subnet="10.231.0.0/29",
+        gateway_ip="10.231.0.2",
+        egress_ip="10.231.0.3",
+        sandbox_ip="10.231.0.4",
+        container_id="c",
+        width=1280,
+        height=800,
+        created=1000.0,
+        ready_ms=900,
+    )
     base.update(kw)
     return Session(**base)
 
@@ -159,8 +170,14 @@ def test_close_reasons():
     assert close_reason(s, S, 1000.0 + S.idle_timeout_s + 1) == "idle"
     s.last_input = 1000.0 + S.max_lifetime_s
     assert close_reason(s, S, 1000.0 + S.max_lifetime_s + 1) == "max_lifetime"
-    s2 = mk_session(state="active", claimed_at=1000.0, last_input=1000.0, ever_viewed=True,
-                    viewers=0, last_viewer_left=1005.0)
+    s2 = mk_session(
+        state="active",
+        claimed_at=1000.0,
+        last_input=1000.0,
+        ever_viewed=True,
+        viewers=0,
+        last_viewer_left=1005.0,
+    )
     assert close_reason(s2, S, 1005.0 + S.disconnect_grace_s + 1) == "viewer_gone"
     assert close_reason(mk_session(state="warm"), S, 1000.0 + 1801) == "warm_recycle"
 

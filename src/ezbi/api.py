@@ -21,6 +21,7 @@ import time
 from collections import Counter, deque
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -30,6 +31,7 @@ from ezbi.audit import Audit
 from ezbi.auth import StreamTokens, check_bearer, load_or_create_api_key
 from ezbi.config import Settings
 from ezbi.rfb import ClientStream
+from ezbi.risk import RiskChecker
 from ezbi.sandbox import SandboxError, SandboxManager, Session
 from ezbi.urlpolicy import BadURL, normalise
 
@@ -62,6 +64,8 @@ class State:
         self.create_times: deque[float] = deque()
         self.lock = asyncio.Lock()
         self.tasks: list[asyncio.Task] = []
+        self.http: httpx.AsyncClient | None = None
+        self.risk = RiskChecker(None, rdap=False)
 
     def warm(self) -> list[Session]:
         return [s for s in self.sessions.values() if s.state == "warm"]
@@ -97,13 +101,19 @@ class GuardMiddleware:
             await send({"type": "websocket.close", "code": 1008})
             return
         body = f'{{"detail":"{reason}"}}'.encode()
-        await send({"type": "http.response.start", "status": 403,
-                    "headers": [(b"content-type", b"application/json")]})
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 403,
+                "headers": [(b"content-type", b"application/json")],
+            }
+        )
         await send({"type": "http.response.body", "body": body})
 
 
-def create_app(settings: Settings | None = None, manager: SandboxManager | None = None,
-               start_background: bool = True) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, manager: SandboxManager | None = None, start_background: bool = True
+) -> FastAPI:
     settings = settings or Settings()
 
     @asynccontextmanager
@@ -116,16 +126,28 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
         st.audit.emit("gateway_start", version=__version__, profile=st.manager.profile_name, reaped=reaped)
         if start_background:
             st.tasks = [asyncio.create_task(_pool_loop(st)), asyncio.create_task(_reaper_loop(st))]
+            if settings.risk_lookups:
+                st.http = httpx.AsyncClient(headers={"User-Agent": f"ezbi/{__version__}"})
+                st.risk = RiskChecker(st.http, rdap=True)
+                st.tasks.append(asyncio.create_task(st.risk.refresh_loop()))
         try:
             yield
         finally:
             for t in st.tasks:
                 t.cancel()
+            if st.http:
+                await st.http.aclose()
             for sess in list(st.sessions.values()):
                 await _close(st, sess, "gateway_shutdown")
 
-    app = FastAPI(title="EZBI gateway", version=__version__, lifespan=lifespan,
-                  docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="EZBI gateway",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     app.state.ezbi = State(settings, manager)
     app.add_middleware(GuardMiddleware, settings=settings)
 
@@ -134,16 +156,21 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
 
     def auth(request: Request, st: State = Depends(st_dep)) -> State:
         if not check_bearer(request.headers.get("authorization"), st.api_key):
-            st.audit.emit("auth_failed", path=request.url.path,
-                          origin=request.headers.get("origin"))
+            st.audit.emit("auth_failed", path=request.url.path, origin=request.headers.get("origin"))
             raise HTTPException(401, "missing or wrong API key")
         return st
 
     @app.get("/api/health")
     async def health(st: State = Depends(st_dep)):
         m = st.manager
-        return {"ok": True, "version": __version__, "profile": m.profile_name if m else None,
-                "active": len(st.active()), "warm": len(st.warm()), "max_sessions": settings.max_sessions}
+        return {
+            "ok": True,
+            "version": __version__,
+            "profile": m.profile_name if m else None,
+            "active": len(st.active()),
+            "warm": len(st.warm()),
+            "max_sessions": settings.max_sessions,
+        }
 
     @app.post("/api/sessions", status_code=201)
     async def create_session(req: CreateRequest, st: State = Depends(auth)):
@@ -174,12 +201,24 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
             sess.state = "active"  # reserve it before releasing the lock
         t0 = time.monotonic()
         await asyncio.to_thread(st.manager.open, sess, url)
-        st.audit.emit("session_open", session=sess.id, url=url, source=req.source, cold=cold,
-                      ready_ms=sess.ready_ms, open_ms=int((time.monotonic() - t0) * 1000),
-                      profile=sess.profile)
-        return {**sess.public(), "cold_start": cold, "token": st.tokens.issue(sess.id),
-                "stream_path": f"/api/sessions/{sess.id}/vnc",
-                "expires_at": sess.created + settings.max_lifetime_s}
+        st.audit.emit(
+            "session_open",
+            session=sess.id,
+            url=url,
+            source=req.source,
+            cold=cold,
+            ready_ms=sess.ready_ms,
+            open_ms=int((time.monotonic() - t0) * 1000),
+            profile=sess.profile,
+        )
+        st.tasks.append(asyncio.create_task(_assess(st, sess)))
+        return {
+            **sess.public(),
+            "cold_start": cold,
+            "token": st.tokens.issue(sess.id),
+            "stream_path": f"/api/sessions/{sess.id}/vnc",
+            "expires_at": sess.created + settings.max_lifetime_s,
+        }
 
     @app.get("/api/sessions")
     async def list_sessions(st: State = Depends(auth)):
@@ -197,11 +236,31 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
             raise HTTPException(404, "no such session")
         events = await asyncio.to_thread(st.manager.egress_events, sess)
         allowed = Counter(e.get("host") for e in events if e.get("decision") == "allow")
-        denied = [{"host": e.get("host"), "port": e.get("port"), "reason": e.get("reason"), "ip": e.get("ip")}
-                  for e in events if e.get("decision") == "deny"]
-        return {"session": sess.public(), "closed_reason": sess.close_reason,
-                "hosts_contacted": allowed.most_common(), "blocked": denied,
-                "bytes_down": sum(e.get("bytes_down", 0) for e in events)}
+        denied = [
+            {"host": e.get("host"), "port": e.get("port"), "reason": e.get("reason"), "ip": e.get("ip")}
+            for e in events
+            if e.get("decision") == "deny"
+        ]
+        return {
+            "session": sess.public(),
+            "closed_reason": sess.close_reason,
+            "hosts_contacted": allowed.most_common(),
+            "blocked": denied,
+            "bytes_down": sum(e.get("bytes_down", 0) for e in events),
+        }
+
+    @app.get("/api/sessions/{sid}/risk")
+    async def risk(sid: str, st: State = Depends(auth)):
+        sess = st.sessions.get(sid) or next((s for s in st.closed if s.id == sid), None)
+        if not sess:
+            raise HTTPException(404, "no such session")
+        return sess.risk or {"level": "pending", "signals": []}
+
+    @app.get("/api/sessions/{sid}/downloads")
+    async def downloads(sid: str, st: State = Depends(auth)):
+        sess = _get_active(st, sid)
+        files = await asyncio.to_thread(st.manager.downloads, sess)
+        return {"files": files, "note": "files stay inside the sandbox and are destroyed with it"}
 
     @app.delete("/api/sessions/{sid}")
     async def delete_session(sid: str, st: State = Depends(auth)):
@@ -218,8 +277,12 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
         sess = st.sessions.get(sid)
         ok_origin = any(origin.startswith(p) for p in settings.allowed_origins)
         if not ok_origin or not sess or sess.state != "active" or not st.tokens.redeem(sid, token):
-            st.audit.emit("stream_refused", session=sid, origin=origin,
-                          reason="origin" if not ok_origin else "token_or_session")
+            st.audit.emit(
+                "stream_refused",
+                session=sid,
+                origin=origin,
+                reason="origin" if not ok_origin else "token_or_session",
+            )
             await ws.close(code=1008)
             return
         proto = "binary" if "binary" in ws.scope.get("subprotocols", []) else None
@@ -269,6 +332,19 @@ def create_app(settings: Settings | None = None, manager: SandboxManager | None 
             st.audit.emit("viewer_disconnected", session=sid, clipboard_blocked=parser.dropped_cut_text)
 
     return app
+
+
+async def _assess(st: State, sess: Session) -> None:
+    try:
+        sess.risk = await st.risk.check(sess.url or "")
+        st.audit.emit(
+            "link_assessed",
+            session=sess.id,
+            level=sess.risk["level"],
+            signals=[x["signal"] for x in sess.risk["signals"]],
+        )
+    except Exception as e:  # risk signals are advisory; never break a session over them
+        sess.risk = {"level": "unknown", "signals": [], "error": str(e)[:200]}
 
 
 def _get_active(st: State, sid: str) -> Session:

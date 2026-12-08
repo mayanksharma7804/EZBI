@@ -67,7 +67,10 @@ def main() -> int:
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
-            "", channel="chromium", headless=True, viewport={"width": 1400, "height": 900},
+            "",
+            channel="chromium",
+            headless=True,
+            viewport={"width": 1400, "height": 900},
             args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"],
         )
         sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
@@ -80,8 +83,11 @@ def main() -> int:
         PUMP = popup
         popup.goto(f"chrome-extension://{EXT_ID}/src/popup.html")
         popup.wait_for_timeout(800)
-        check("popup shows gateway connected", "connected" in popup.inner_text("#status"),
-              popup.inner_text("#status"))
+        check(
+            "popup shows gateway connected",
+            "connected" in popup.inner_text("#status"),
+            popup.inner_text("#status"),
+        )
         before = len(ctx.pages)
         popup.evaluate("chrome.runtime.sendMessage({type: 'ezbi:isolate', url: 'https://example.com'})")
         viewer = wait_for(lambda: next((pg for pg in ctx.pages if "viewer.html" in pg.url), None), 30)
@@ -90,7 +96,11 @@ def main() -> int:
             viewer.wait_for_selector("#screen canvas", timeout=30000)
             ok = wait_for(lambda: viewer.evaluate("document.getElementById('overlay').hidden"), 30)
             check("stream connected (overlay hidden)", bool(ok))
-            check("badge names the profile", "Isolated" in viewer.inner_text("#badge"), viewer.inner_text("#badge"))
+            check(
+                "badge names the profile",
+                "Isolated" in viewer.inner_text("#badge"),
+                viewer.inner_text("#badge"),
+            )
             viewer.wait_for_timeout(7000)  # let the page paint
             if a.shots:
                 viewer.screenshot(path=str(Path(a.shots) / "viewer.png"))
@@ -104,22 +114,75 @@ def main() -> int:
             gone = wait_for(lambda: len(active_sessions(key)) < n_before, 15)
             check("closing the viewer tab destroys the sandbox", bool(gone))
 
+        # --- 1b. link check and download quarantine ---
+        def open_from_popup(url):
+            seen = {id(pg) for pg in ctx.pages}
+            popup.evaluate("u => chrome.runtime.sendMessage({type: 'ezbi:isolate', url: u})", url)
+            return wait_for(
+                lambda: next(
+                    (pg for pg in ctx.pages if "viewer.html" in pg.url and id(pg) not in seen), None
+                ),
+                30,
+            )
+
+        v = open_from_popup("http://paypal-login.example.com/verify")
+        if v:
+            chip = wait_for(lambda: v.inner_text("#risk") if "Checking" not in v.inner_text("#risk") else None, 40)
+            check("look-alike link is flagged", chip in ("Suspicious", "Dangerous"), str(chip))
+            v.close()
+        dl_url = "https://github.com/novnc/noVNC/archive/refs/tags/v1.6.0.tar.gz"
+        v = open_from_popup(dl_url)
+        if v:
+            sid = v.url.split("#", 1)[1]
+            h = {**HDR, "Authorization": f"Bearer {key}"}
+            files = wait_for(
+                lambda: [
+                    f
+                    for f in httpx.get(
+                        f"http://127.0.0.1:8000/api/sessions/{sid}/downloads", headers=h
+                    ).json()["files"]
+                    if f["complete"]
+                ],
+                60,
+                1.0,
+            )
+            ok = bool(files) and files[0]["type"].startswith("gzip")
+            check("download is quarantined and fingerprinted", ok, str(files)[:160])
+            on_host = subprocess.run(
+                ["bash", "-c", "find / -xdev -name 'noVNC-1.6.0*.tar.gz' 2>/dev/null | grep -v ezbi-dl-check | head -1"],
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            check("the downloaded file is not on the host filesystem", not on_host, on_host or "not found")
+            v.click("#activityBtn")
+            v.wait_for_timeout(1500)
+            check("viewer lists the download with a hash lookup link", "VirusTotal" in v.inner_text("#activity"))
+            if a.shots:
+                v.screenshot(path=str(Path(a.shots) / "viewer-download.png"))
+            v.close()
+
         # --- 2. webmail interception ---
-        ctx.route("https://mail.google.com/**", lambda route: route.fulfill(
-            status=200, content_type="text/html", body=FAKE_MAIL))
+        ctx.route(
+            "https://mail.google.com/**",
+            lambda route: route.fulfill(status=200, content_type="text/html", body=FAKE_MAIL),
+        )
         mail = ctx.new_page()
         mail.goto("https://mail.google.com/mail/u/0/")
         mail.wait_for_timeout(500)
         pages_before = len(ctx.pages)
         seen = {id(pg) for pg in ctx.pages}
         mail.click("#bad")
-        viewer2 = wait_for(lambda: next((pg for pg in ctx.pages
-                                         if "viewer.html" in pg.url and id(pg) not in seen), None), 30)
+        viewer2 = wait_for(
+            lambda: next((pg for pg in ctx.pages if "viewer.html" in pg.url and id(pg) not in seen), None), 30
+        )
         check("outside link in webmail opened in sandbox", viewer2 is not None)
         check("webmail page did not navigate", mail.url.startswith("https://mail.google.com/"), mail.url)
         sess = active_sessions(key)
-        check("gateway received the unwrapped target", any(s["url"].startswith("https://example.com/track")
-                                                           for s in sess), str([s["url"] for s in sess]))
+        check(
+            "gateway received the unwrapped target",
+            any(s["url"].startswith("https://example.com/track") for s in sess),
+            str([s["url"] for s in sess]),
+        )
         if viewer2:
             viewer2.close()
             wait_for(lambda: not active_sessions(key), 20)
@@ -129,8 +192,11 @@ def main() -> int:
         n_pages = len(ctx.pages)
         mail.click("#bad", modifiers=["Shift"])
         mail.wait_for_timeout(1500)
-        check("shift+click bypasses EZBI",
-              not any("viewer.html" in pg.url for pg in ctx.pages), f"pages {pages_before}->{n_pages}")
+        check(
+            "shift+click bypasses EZBI",
+            not any("viewer.html" in pg.url for pg in ctx.pages),
+            f"pages {pages_before}->{n_pages}",
+        )
         ctx.close()
     wait_for(lambda: not active_sessions(key), 20)
     print(f"\n{'ALL PASSED' if not failures else 'FAILED: ' + ', '.join(failures)}")

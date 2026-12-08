@@ -42,15 +42,17 @@ async def main() -> int:
         r = await c.post("/api/sessions", json={"url": a.url, "source": "smoke"})
         r.raise_for_status()
         s = r.json()
-        print(f"session {s['id']} cold={s['cold_start']} ready_ms={s['ready_ms']} "
-              f"api_ms={int((time.monotonic() - t0) * 1000)} profile={s['profile']}")
+        print(
+            f"session {s['id']} cold={s['cold_start']} ready_ms={s['ready_ms']} "
+            f"api_ms={int((time.monotonic() - t0) * 1000)} profile={s['profile']}"
+        )
         ws_url = f"ws://127.0.0.1:8000{s['stream_path']}?token={s['token']}"
         rfb = await RFBClient.connect(ws_url)
         print(f"rfb: {rfb.width}x{rfb.height} name={rfb.name!r}")
         await asyncio.sleep(a.wait)
         rgb = await rfb.screenshot()
-        nonwhite = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] != b"\xff\xff\xff")
-        black = sum(1 for i in range(0, len(rgb), 3) if rgb[i:i + 3] == b"\x00\x00\x00")
+        nonwhite = sum(1 for i in range(0, len(rgb), 3) if rgb[i : i + 3] != b"\xff\xff\xff")
+        black = sum(1 for i in range(0, len(rgb), 3) if rgb[i : i + 3] == b"\x00\x00\x00")
         total = rfb.width * rfb.height
         print(f"frame: {nonwhite / total:.1%} non-white, {black / total:.1%} black")
         if a.out:
@@ -73,7 +75,9 @@ async def main() -> int:
         print("closed:", d.status_code)
         bad = await httpx.AsyncClient(base_url=BASE, headers=HDR).post("/api/sessions", json={"url": a.url})
         print("no api key ->", bad.status_code)
-        evil = await httpx.AsyncClient(base_url=BASE, headers={"Host": "evil.example:8000"}).get("/api/health")
+        evil = await httpx.AsyncClient(base_url=BASE, headers={"Host": "evil.example:8000"}).get(
+            "/api/health"
+        )
         print("rebinding host ->", evil.status_code)
     return 0
 

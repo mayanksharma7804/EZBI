@@ -11,6 +11,7 @@
     <header class="bar">
       <img class="logo" src="../icons/32.png" alt="" />
       <span class="badge" id="badge" title="This page runs in a disposable sandbox, not in your browser">Isolated</span>
+      <button class="risk pending" id="risk" title="Link check">Checking link…</button>
       <span class="url" id="url" title=""></span>
       <span class="spacer"></span>
       <span class="timer" id="timer" title="The sandbox is destroyed when this runs out, when you close this tab, or after 15 minutes without input"></span>
@@ -19,6 +20,11 @@
     </header>
     <main id="screen"></main>
     <aside id="activity" class="panel" hidden>
+      <h2>Link check</h2>
+      <div id="riskBody" class="hint">Checking…</div>
+      <h2>Downloads (quarantined)</h2>
+      <p class="hint">Downloaded files stay inside the sandbox and are destroyed with it. Only their fingerprints are shown; the VirusTotal link looks up the hash, it uploads nothing.</p>
+      <div id="downloadsBody">Loading…</div>
       <h2>What this page contacted</h2>
       <p class="hint">Every connection leaves through EZBI's egress proxy. Private, local and cloud-metadata addresses are refused.</p>
       <div id="activityBody">Loading…</div>

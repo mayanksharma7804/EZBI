@@ -29,7 +29,83 @@ async function main() {
   $("badge").textContent = meta.profile === "gvisor" ? "Isolated · gVisor" : `Isolated · ${meta.profile}`;
   tick(meta.expiresAt);
   setInterval(() => tick(meta.expiresAt), 1000);
+  pollRisk();
   await connect(meta.token, meta.streamPath);
+}
+
+let lastRisk = null;
+async function pollRisk(tries = 0) {
+  try {
+    const r = await api(`/api/sessions/${sid}/risk`);
+    if (r.level === "pending" && tries < 30) {
+      setTimeout(() => pollRisk(tries + 1), 1000);
+      return;
+    }
+    lastRisk = r;
+    const label = { low: "Low risk", medium: "Suspicious", high: "Dangerous", unknown: "Not checked" }[r.level];
+    const chip = $("risk");
+    chip.textContent = label || r.level;
+    chip.className = `risk ${r.level}`;
+    chip.title = r.signals.length ? r.signals.map((s) => s.detail).join("\n") : "No warning signs found";
+    renderRisk();
+  } catch {
+    /* session ended */
+  }
+}
+
+function renderRisk() {
+  const body = $("riskBody");
+  if (!lastRisk) return;
+  body.replaceChildren();
+  if (!lastRisk.signals.length) {
+    body.textContent = "No warning signs found (it is still isolated: unknown sites can be malicious too).";
+    return;
+  }
+  for (const s of lastRisk.signals) {
+    const p = document.createElement("p");
+    p.className = "signal";
+    p.textContent = `• ${s.detail}`;
+    body.appendChild(p);
+  }
+}
+
+async function loadDownloads() {
+  const body = $("downloadsBody");
+  try {
+    const { files } = await api(`/api/sessions/${sid}/downloads`);
+    body.replaceChildren();
+    if (!files.length) {
+      body.textContent = "None";
+      body.className = "hint";
+      return;
+    }
+    body.className = "";
+    for (const f of files) {
+      const d = document.createElement("div");
+      d.className = "dl";
+      const name = Object.assign(document.createElement("div"), { className: "name", textContent: f.name });
+      const meta = document.createElement("div");
+      meta.textContent = `${f.type} · ${fmtSize(f.size)}${f.complete ? "" : " · still downloading"}`;
+      const code = Object.assign(document.createElement("code"), { textContent: `sha256 ${f.sha256}` });
+      const vt = Object.assign(document.createElement("a"), {
+        href: `https://www.virustotal.com/gui/file/${f.sha256}`,
+        textContent: "Look up hash on VirusTotal",
+        target: "_blank",
+        rel: "noopener noreferrer",
+      });
+      d.append(name, meta, code, document.createElement("br"), vt);
+      body.appendChild(d);
+    }
+  } catch (e) {
+    body.textContent = `Could not list downloads: ${e.message}`;
+  }
+}
+
+function fmtSize(n) {
+  if (n == null) return "?";
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(1)} MB`;
 }
 
 async function connect(token, streamPath) {
@@ -80,10 +156,14 @@ $("closeBtn").addEventListener("click", async () => {
   chrome.tabs.remove(tab.id);
 });
 
+$("risk").addEventListener("click", () => $("activityBtn").click());
+
 $("activityBtn").addEventListener("click", async () => {
   const panel = $("activity");
   panel.hidden = !panel.hidden;
   if (panel.hidden) return;
+  renderRisk();
+  loadDownloads();
   const body = $("activityBody");
   body.textContent = "Loading…";
   try {

@@ -39,8 +39,14 @@ def main(argv: list[str] | None = None) -> None:
         from ezbi.api import create_app
 
         host = front_ip(settings) if args.host == "front" else args.host
-        uvicorn.run(create_app(settings), host=host, port=settings.port, log_level="warning",
-                    proxy_headers=False, ws_max_size=4 * 1024 * 1024)
+        uvicorn.run(
+            create_app(settings),
+            host=host,
+            port=settings.port,
+            log_level="warning",
+            proxy_headers=False,
+            ws_max_size=4 * 1024 * 1024,
+        )
     elif args.cmd == "egress":
         from ezbi.egress import serve
 
