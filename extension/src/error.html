@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EZBI could not open the sandbox</title>
+    <link rel="icon" href="../icons/32.png" />
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      main { max-width: 600px; margin: 60px auto; padding: 0 16px; }
+      h1 { font-size: 20px; }
+      li { margin: 6px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>EZBI could not open the sandbox</h1>
+      <p id="msg" class="err"></p>
+      <p>The link was <b>not</b> opened in your browser. Things to check:</p>
+      <ul>
+        <li>Is the gateway running? <code>bash scripts/ezbi.sh up</code></li>
+        <li>Is the API key set in <a href="options.html">EZBI settings</a>?</li>
+        <li>Too many sandboxes open? Close some EZBI tabs and try again.</li>
+      </ul>
+    </main>
+    <script src="error.js"></script>
+  </body>
+</html>

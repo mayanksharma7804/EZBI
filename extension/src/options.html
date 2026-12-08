@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EZBI settings</title>
+    <link rel="icon" href="../icons/32.png" />
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      main { max-width: 620px; margin: 40px auto; padding: 0 16px; }
+      h1 { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+      h1 img { width: 32px; height: 32px; }
+      label { display: block; margin: 18px 0 6px; font-weight: 600; }
+      .row { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+      .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-weight: normal; }
+      .check input { margin-top: 4px; }
+      code { background: #0f172a; padding: 1px 5px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><img src="../icons/48.png" alt="" />EZBI settings</h1>
+      <p class="hint">EZBI opens links in disposable sandboxes run by <b>your own</b> EZBI gateway. Start it with <code>bash scripts/ezbi.sh up</code>; it prints the API key.</p>
+
+      <label for="gateway">Gateway URL</label>
+      <input id="gateway" type="url" placeholder="http://localhost:8000" />
+
+      <label for="apiKey">API key</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="from: bash scripts/ezbi.sh key" />
+      <p class="hint">Stored only in this browser profile. Every request to the gateway carries it, so a web page cannot create sandboxes on your machine.</p>
+
+      <label class="check">
+        <input id="interceptMessaging" type="checkbox" />
+        <span>Open outside links from Gmail, Outlook, Yahoo Mail, WhatsApp Web, Telegram Web, LinkedIn messages, Slack and Discord in a sandbox automatically. <span class="hint">Shift+click opens a link normally.</span></span>
+      </label>
+
+      <div class="row">
+        <button id="save" class="primary">Save</button>
+        <button id="test">Test connection</button>
+        <span id="result"></span>
+      </div>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

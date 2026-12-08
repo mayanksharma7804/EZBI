@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body { width: 340px; padding: 12px 14px; }
+      header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+      header img { width: 24px; height: 24px; }
+      header h1 { font-size: 15px; margin: 0; flex: 1; }
+      .status { font-size: 12px; }
+      form { display: flex; gap: 6px; margin: 8px 0 4px; }
+      form input { flex: 1; }
+      ul { list-style: none; padding: 0; margin: 8px 0 0; }
+      li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+      li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+      li button { padding: 2px 8px; font-size: 12px; }
+      footer { margin-top: 10px; display: flex; justify-content: space-between; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="../icons/48.png" alt="" />
+      <h1>EZBI</h1>
+      <span id="status" class="status">…</span>
+    </header>
+    <form id="openForm">
+      <input id="urlInput" type="url" placeholder="Paste a link to open safely" required />
+      <button class="primary" type="submit">Open</button>
+    </form>
+    <p class="hint">Right-click any link → <b>Open link in EZBI sandbox</b>. In Gmail, Outlook, WhatsApp Web and other chat apps, outside links open here automatically (Shift+click to skip).</p>
+    <ul id="sessions"></ul>
+    <footer><a href="#" id="optionsLink">Settings</a><span id="profile" class="hint"></span></footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

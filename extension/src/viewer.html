@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>EZBI sandbox</title>
+    <link rel="icon" href="../icons/32.png" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="viewer.css" />
+  </head>
+  <body class="viewer">
+    <header class="bar">
+      <img class="logo" src="../icons/32.png" alt="" />
+      <span class="badge" id="badge" title="This page runs in a disposable sandbox, not in your browser">Isolated</span>
+      <span class="url" id="url" title=""></span>
+      <span class="spacer"></span>
+      <span class="timer" id="timer" title="The sandbox is destroyed when this runs out, when you close this tab, or after 15 minutes without input"></span>
+      <button id="activityBtn" class="ghost">Activity</button>
+      <button id="closeBtn" class="danger">Close &amp; destroy</button>
+    </header>
+    <main id="screen"></main>
+    <aside id="activity" class="panel" hidden>
+      <h2>What this page contacted</h2>
+      <p class="hint">Every connection leaves through EZBI's egress proxy. Private, local and cloud-metadata addresses are refused.</p>
+      <div id="activityBody">Loading…</div>
+    </aside>
+    <div id="overlay" class="overlay"><div id="overlayText">Connecting to the sandbox…</div></div>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>

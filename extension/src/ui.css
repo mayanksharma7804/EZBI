@@ -1,0 +1,34 @@
+:root {
+  --bg: #0b1020;
+  --panel: #111827;
+  --line: #1f2937;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --accent: #22c55e;
+  --accent-ink: #052e16;
+  --danger: #ef4444;
+  --link: #60a5fa;
+  color-scheme: dark;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+button {
+  font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  padding: 6px 12px; border-radius: 6px; cursor: pointer;
+}
+button:hover { border-color: #374151; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { background: transparent; color: #fecaca; border-color: #7f1d1d; }
+button.danger:hover { background: #7f1d1d; color: #fff; }
+button.ghost { background: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+input[type="text"], input[type="url"], input[type="password"] {
+  font: inherit; width: 100%; padding: 8px 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: #0f172a; color: var(--text);
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+a { color: var(--link); }
+.hint { color: var(--muted); font-size: 12.5px; margin: 4px 0; }
+.ok { color: var(--accent); }
+.err { color: #fca5a5; }
